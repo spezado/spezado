@@ -22,6 +22,7 @@ ROOT = next(
 # The one exception to the two weeks: the smallest version that fixes a RustSec advisory, with the advisory's id.
 SECURITY_FIXES: dict = {
     # ("crate", "1.2.3"): "RUSTSEC-YYYY-NNNN",
+    ("serde_json", "1.0.157"): "RUSTSEC-2026-0650",  # also RUSTSEC-2026-0649 and -0659
     ("ctutils", "0.4.4"): "RUSTSEC-2026-0385",
     ("rustls-webpki", "0.103.16"): "RUSTSEC-2026-0382",
     ("webpki-roots", "1.0.10"): "RUSTSEC-2026-0381",

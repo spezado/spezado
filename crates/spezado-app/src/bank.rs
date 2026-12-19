@@ -83,8 +83,14 @@ impl OpenEntry {
 
 /// Days since 1970-01-01.
 fn days(date: librotenado::Date) -> i64 {
-    chrono::NaiveDate::from_ymd_opt(i32::from(date.year()), u32::from(date.month()), u32::from(date.day()))
-        .map_or(0, |d| d.signed_duration_since(chrono::NaiveDate::default()).num_days())
+    let epoch = jiff::civil::date(1970, 1, 1);
+    civil(date).and_then(|d| epoch.until(d).ok()).map_or(0, |span| i64::from(span.get_days()))
+}
+
+/// The same date in jiff.
+fn civil(date: librotenado::Date) -> Option<jiff::civil::Date> {
+    let year = i16::try_from(date.year()).ok()?;
+    jiff::civil::Date::new(year, date.month() as i8, date.day() as i8).ok()
 }
 
 /// The IBAN without spaces.

@@ -698,9 +698,7 @@ fn format_price(price: &Money) -> String {
 
 /// A date some days later.
 fn plus_days(date: Date, days: u16) -> Option<Date> {
-    use chrono::Datelike;
-    let later =
-        chrono::NaiveDate::from_ymd_opt(i32::from(date.year()), u32::from(date.month()), u32::from(date.day()))?
-            .checked_add_days(chrono::Days::new(u64::from(days)))?;
+    let start = jiff::civil::Date::new(i16::try_from(date.year()).ok()?, date.month() as i8, date.day() as i8).ok()?;
+    let later = start.checked_add(jiff::Span::new().days(i64::from(days))).ok()?;
     Date::new(u16::try_from(later.year()).ok()?, later.month() as u8, later.day() as u8)
 }

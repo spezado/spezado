@@ -16,8 +16,7 @@ use crate::{AppError, Workspace, new_id};
 
 /// Today by the device's clock, in its time zone.
 pub fn today() -> Date {
-    use chrono::Datelike;
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     Date::new(today.year() as u16, today.month() as u8, today.day() as u8).expect("a date of the clock")
 }
 

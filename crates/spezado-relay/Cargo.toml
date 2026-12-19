@@ -15,9 +15,9 @@ workspace = true
 [dependencies]
 axum = "=0.8.9"
 librotenado.workspace = true
-rusqlite = { version = "=0.40.2", features = ["bundled"] }
+rusqlite = { version = "=0.41.1", features = ["bundled"] }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 thiserror = "=2.0.21"
 tokio = { version = "=1.53.3", features = ["rt-multi-thread", "macros", "net", "sync", "signal"] }
 
