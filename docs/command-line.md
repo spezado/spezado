@@ -24,7 +24,6 @@ where the workspace holds several sets of books, `--books`; `spezado help <comma
 | `adapter` | shows or sets the adapter that submits filings in a country, the token from `SPEZADO_ADAPTER_TOKEN` |
 | `export`, `import` | the events of the books as JSON Lines, out and in |
 | `sync` | synchronises books with other devices and people: `start`, `invite --rights`, `join`, `recover`, `devices`, `remove` ([Synchronisation](sync.md)) |
-| `relay` | runs a relay |
 | `tui`, `serve` | the terminal; the web app and API – `serve --listen 0.0.0.0:8443` for other devices, over TLS ([The web app](web-app.md)) |
 | `openapi` | the description of the API |
 

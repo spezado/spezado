@@ -13,10 +13,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-base64 = "=0.23.1"
 jiff = "=1.0.3"
-hex = "=0.4.3"
-keyring = "=4.2.0"
+kernoid-base.workspace = true
+kernoid-crypt = { workspace = true, features = ["keystore"] }
+kernoid-spaces = { workspace = true, features = ["native"] }
 krilla = "=0.8.2"
 librotenado.workspace = true
 rustybuzz = "=0.20.1"
@@ -27,11 +27,9 @@ spezado-law.workspace = true
 spezado-law-de.workspace = true
 spezado-store.workspace = true
 thiserror = "=2.0.21"
-ureq = "=3.4.2"
-uuid = { version = "=1.28.0", features = ["v7"] }
 
 [dev-dependencies]
-spezado-relay.workspace = true
-tokio = { version = "=1.53.3", features = ["rt-multi-thread", "net"] }
-serde_json = "=1.0.157"
 axum = "=0.8.9"
+spezado-test-relay.workspace = true
+serde_json = "=1.0.157"
+tokio = { version = "=1.53.3", features = ["rt-multi-thread", "net"] }

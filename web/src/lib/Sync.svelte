@@ -7,8 +7,8 @@
 
   let relay = $state<string | null | undefined>(undefined);
   let devices = $state<Schemas["SyncDevice"][]>([]);
-  let start = $state({ relay: "", name: "" });
-  let code = $state<string | null>(null);
+  let start = $state({ relay: "", key: "", name: "" });
+  let code = $state<Schemas["RecoveryCode"] | null>(null);
   let invitation = $state<string | null>(null);
   let report = $state<Schemas["SyncReport"] | null>(null);
   let busy = $state(false);
@@ -32,11 +32,11 @@
     failure = null;
     const result = await api.POST("/api/v1/books/{books}/sync/start", {
       params: { path: { books: app.books } },
-      body: { relay: start.relay, name: start.name || null },
+      body: { relay: start.relay, key: start.key || null, name: start.name || null },
     });
     busy = false;
     if (!result.response.ok) return void (failure = problem(result.error, result.response));
-    code = result.data!.code;
+    code = result.data!;
   }
 
   async function now() {
@@ -73,14 +73,16 @@
   {#if code}
     <div class="card code" role="alert">
       <p><strong>{t("recoveryCode")}</strong></p>
-      <p class="mono">{code}</p>
+      <p class="mono">{code.code}</p>
+      <p>{t("space")}: <span class="mono">{code.space}</span></p>
       <p>{t("recoveryHint")}</p>
       <button onclick={() => { code = null; app.version++; }}>{t("recoveryNoted")}</button>
     </div>
   {:else if relay === null}
     <p class="muted">{t("syncIntro")}</p>
     <form class="card" onsubmit={begin}>
-      <label>{t("relay")} <input type="url" bind:value={start.relay} placeholder="https://relay.example.org" required /></label>
+      <label>{t("relay")} <input type="url" bind:value={start.relay} placeholder="https://relay.example.org/relay/spezado" required /></label>
+      <label>{t("relayKey")} <input bind:value={start.key} autocomplete="off" /></label>
       <label>{t("deviceName")} <input bind:value={start.name} placeholder="Laptop" /></label>
       <div class="row-actions"><button type="submit" disabled={busy}>{t("syncStart")}</button></div>
     </form>
@@ -98,6 +100,7 @@
     {#if report}
       <p class="muted">{t("syncReport")}: {report.received} ↓ · {report.sent} ↑{report.added.length ? ` · ${t("added")}: ${report.added.join(", ")}` : ""}</p>
     {/if}
+    {#each report?.rejected ?? [] as reason (reason)}<p class="error" role="alert">{t("syncRejected")}: {reason}</p>{/each}
     {#if invitation}
       <div class="card">
         <p>{t("invitationHint")}</p>

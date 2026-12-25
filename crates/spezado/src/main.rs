@@ -10,7 +10,7 @@ use librotenado::{
     AccountId, Booking, BooksId, ChartTranslation, Configuration, Currency, Date, DeviceId, Names, Organisation,
     PartyId, Person, Posting,
 };
-use spezado_app::{Party, Workspace, new_id};
+use spezado_app::{KeyPlace, Party, Rights, Workspace, new_id};
 use spezado_core::{Command, format_amount, parse_amount};
 
 mod autostart;
@@ -382,24 +382,17 @@ enum Commands {
         #[command(subcommand)]
         action: Option<SyncAction>,
     },
-    /// Runs a relay: it stores and passes on the encrypted events of books, without reading them. Put it behind a
-    /// reverse proxy that speaks TLS.
-    Relay {
-        /// Where the relay keeps its data; default: spezado-relay in the user's data directory.
-        #[arg(long)]
-        data: Option<PathBuf>,
-        /// The address to listen on.
-        #[arg(long, default_value = "127.0.0.1:8049")]
-        listen: std::net::SocketAddr,
-    },
 }
 
 #[derive(Debug, Subcommand)]
 enum SyncAction {
     /// Starts synchronising the books through a relay and prints their recovery code.
     Start {
-        /// The address of the relay, e.g. https://relay.example.org.
+        /// The address of the relay, e.g. https://relay.example.org/relay/spezado.
         relay: String,
+        /// The key the relay asks for to found something new on it, if it does.
+        #[arg(long)]
+        key: Option<String>,
         /// What to call this device, e.g. Laptop.
         #[arg(long)]
         name: Option<String>,
@@ -431,6 +424,8 @@ enum SyncAction {
     Recover {
         /// The address of the relay.
         relay: String,
+        /// The space of the books, as `spezado sync start` showed it with the code.
+        space: String,
         /// The recovery code.
         code: String,
         /// What to call this device.
@@ -618,17 +613,6 @@ fn main() -> Result<()> {
         println!("{}", utoipa_openapi());
         return Ok(());
     }
-    if let Commands::Relay { data, listen } = &cli.command {
-        let data = match data {
-            Some(data) => data.clone(),
-            None => dirs::data_dir().context("no data directory; give --data")?.join("spezado-relay"),
-        };
-        spezado_relay::run(&data, *listen, |address| {
-            println!("spezado relay listens at http://{address}, data in {}", data.display());
-            println!("Put a reverse proxy with TLS in front of it. Stop with Ctrl-C.");
-        })?;
-        return Ok(());
-    }
     if let Commands::Autostart { state, port } = cli.command {
         match state {
             Some(Switch::On) => {
@@ -656,6 +640,7 @@ fn main() -> Result<()> {
     }
     let mut workspace = Workspace::open(&directory)
         .with_context(|| format!("{} – create one with `spezado init`", directory.display()))?;
+    start::tell_moved(&workspace);
     match cli.command {
         Commands::Init { .. } | Commands::Autostart { .. } => unreachable!("handled above"),
         Commands::Books => list_books(&workspace),
@@ -1053,11 +1038,7 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
         Commands::Tui { .. } | Commands::Autostart { .. } => unreachable!("handled in main"),
         #[cfg(feature = "tray")]
         Commands::Tray { .. } => unreachable!("handled in main"),
-        Commands::Serve { .. }
-        | Commands::Openapi
-        | Commands::Sync { .. }
-        | Commands::Relay { .. }
-        | Commands::Adapter { .. } => {
+        Commands::Serve { .. } | Commands::Openapi | Commands::Sync { .. } | Commands::Adapter { .. } => {
             unreachable!("handled in main")
         }
         Commands::Init { .. } | Commands::Books | Commands::SetUp(_) | Commands::Import { .. } => {
@@ -1116,7 +1097,16 @@ fn sync(workspace: &mut Workspace, books: Option<BooksId>, action: Option<SyncAc
             if reports.is_empty() {
                 println!("no books are synchronised – start with `spezado sync start <relay>`");
             }
+            let mut failed = 0;
             for (books, report) in reports {
+                let report = match report {
+                    Ok(report) => report,
+                    Err(error) => {
+                        eprintln!("{books}: {error}");
+                        failed += 1;
+                        continue;
+                    }
+                };
                 if report.waiting {
                     println!("{books}: waiting to be added by the device that invited this one");
                     continue;
@@ -1125,33 +1115,41 @@ fn sync(workspace: &mut Workspace, books: Option<BooksId>, action: Option<SyncAc
                 for name in report.added {
                     println!("{books}: added {name}");
                 }
+                if report.expired > 0 {
+                    println!("{books}: {} removed, their time was over", report.expired);
+                }
+                for reason in report.rejected {
+                    eprintln!("{books}: the relay refused something for good, it stays on this device: {reason}");
+                }
+                if report.suspect > 0 {
+                    eprintln!("{books}: the relay left out or changed {} records; they were not taken", report.suspect);
+                }
+            }
+            if failed > 0 {
+                bail!("{failed} of the books could not be synchronised");
             }
         }
-        Some(SyncAction::Start { relay, name }) => {
+        Some(SyncAction::Start { relay, key, name }) => {
             let books = choose_books(workspace, books)?;
-            let code = workspace.start_sync(&books, &relay, name.as_deref())?;
+            let (space, code) = workspace.start_sync(&books, &relay, key.as_deref(), name.as_deref())?;
             println!("The books {books} are synchronised through {relay}.");
             println!();
-            println!("Recovery code – write it down and keep it safe:");
+            println!("The space of the books and their recovery code – write both down and keep them safe:");
             println!();
+            println!("    {space}");
             println!("    {code}");
             println!();
-            println!("With it, the books come back to a new device if every device is lost:");
-            println!("    spezado --books {books} sync recover {relay} <code>");
-            println!("Without it and without a device, the books are lost. spezado shows it only now.");
-            match workspace.sync_key_store(&books)? {
-                Some("keychain") => println!("This device's key of the books is in the key store of the system."),
-                _ => println!("This device's key of the books is in the workspace – protect its folder."),
+            println!("With them, the books come back to a new device if every device is lost:");
+            println!("    spezado sync recover {relay} <space> <code>");
+            println!("Without them and without a device, the books are lost. spezado shows the code only now.");
+            match workspace.key_place() {
+                KeyPlace::Keychain => println!("The key of this workspace is in the key store of the system."),
+                KeyPlace::Workspace => println!("The key of this workspace is in its folder – protect it."),
             }
         }
         Some(SyncAction::Invite { rights, until }) => {
             let books = choose_books(workspace, books)?;
-            let rights = match rights.as_str() {
-                "read" => librotenado::Rights::Read,
-                "write" => librotenado::Rights::Write,
-                "manage" => librotenado::Rights::Manage,
-                _ => bail!("rights are read, write or manage"),
-            };
+            let rights = rights.parse::<Rights>().map_err(|e| anyhow!("{e}"))?;
             let until =
                 until.map(|d| d.parse::<librotenado::Date>()).transpose().map_err(|_| anyhow!("--until is a date"))?;
             println!("{}", workspace.invite(&books, rights, until)?);
@@ -1162,10 +1160,9 @@ fn sync(workspace: &mut Workspace, books: Option<BooksId>, action: Option<SyncAc
             let books = workspace.join(&invitation, name.as_deref())?;
             println!("Asked to join the books {books}. Run spezado sync on the inviting device, then here.");
         }
-        Some(SyncAction::Recover { relay, code, name }) => {
-            let books = books.context("give the books with --books")?;
+        Some(SyncAction::Recover { relay, space, code, name }) => {
             let code = code.parse().map_err(|_| anyhow!("not a valid recovery code"))?;
-            let report = workspace.recover(&relay, &books, &code, name.as_deref())?;
+            let (books, report) = workspace.recover(&relay, &space, &code, name.as_deref())?;
             println!("The books {books} are back on this device: {} received.", report.received);
         }
         Some(SyncAction::Remove { who }) => {
@@ -1180,7 +1177,7 @@ fn sync(workspace: &mut Workspace, books: Option<BooksId>, action: Option<SyncAc
             for member in workspace.sync_members(&books)? {
                 let what = if member.recovery { "recovery code".to_owned() } else { member.device.unwrap_or_default() };
                 let me = if member.me { " (this device)" } else { "" };
-                println!("{:<20} {:<8} {what}{me}", member.name, format!("{:?}", member.rights).to_lowercase());
+                println!("{:<20} {:<8} {what}{me}", member.name, member.rights.as_str());
             }
         }
     }

@@ -21,11 +21,25 @@ pub fn directory(given: Option<PathBuf>) -> Result<PathBuf> {
 
 /// A workspace for this device in `directory`, if there is none yet.
 pub fn ensure_workspace(directory: &Path) -> Result<()> {
-    if !directory.join("spezado.sqlite").exists() {
+    if !Workspace::exists(directory) {
         let device = format!("device-{}", uuid_suffix()).parse().expect("a valid device name");
         Workspace::create(directory, device)?;
     }
     Ok(())
+}
+
+/// Says where a workspace of a version before 0.4 was left, when it was taken over just now.
+pub fn tell_moved(workspace: &Workspace) {
+    if let Some(left) = workspace.moved() {
+        eprintln!(
+            "This workspace was taken over from an earlier version of spezado and is encrypted now. This device writes on \
+             as {}. The old files are unencrypted, in {} – remove them once you have seen that your books are complete. \
+             Books that were synchronised are on this device alone for now: `spezado sync start`, or an invitation from \
+             a device that is.",
+            workspace.device(),
+            left.display()
+        );
+    }
 }
 
 /// A pairing code given in `SPEZADO_PAIRING_CODE` – by an app that starts `spezado serve` and pairs itself; at least

@@ -8,7 +8,7 @@ use axum::{
     routing::{delete, get, post},
 };
 use librotenado::BooksId;
-use librotenado::Rights;
+use spezado_app::Rights;
 use spezado_app::SyncReport;
 
 use crate::{Api, ApiError, dto};
@@ -31,7 +31,13 @@ fn books_id(text: &str) -> Result<BooksId, ApiError> {
 
 impl From<SyncReport> for dto::SyncReport {
     fn from(report: SyncReport) -> Self {
-        dto::SyncReport { received: report.received, sent: report.sent, added: report.added, waiting: report.waiting }
+        dto::SyncReport {
+            received: report.received,
+            sent: report.sent,
+            added: report.added,
+            waiting: report.waiting,
+            rejected: report.rejected,
+        }
     }
 }
 
@@ -69,8 +75,13 @@ pub(crate) async fn sync_start(
     Json(request): Json<dto::SyncStart>,
 ) -> Result<Json<dto::RecoveryCode>, ApiError> {
     api.run(move |workspace| {
-        let code = workspace.start_sync(&books_id(&books)?, request.relay.trim(), request.name.as_deref())?;
-        Ok(Json(dto::RecoveryCode { code: code.to_string() }))
+        let (space, code) = workspace.start_sync(
+            &books_id(&books)?,
+            &request.relay,
+            request.key.as_deref(),
+            request.name.as_deref(),
+        )?;
+        Ok(Json(dto::RecoveryCode { space, code: code.to_string() }))
     })
     .await
 }
@@ -85,29 +96,13 @@ pub(crate) async fn sync_invite(
     body: Option<Json<dto::SyncInvite>>,
 ) -> Result<Json<dto::SyncInvitation>, ApiError> {
     let body = body.map(|Json(b)| b).unwrap_or_default();
-    let rights = rights(body.rights.as_deref().unwrap_or("manage"))?;
+    let rights: Rights =
+        body.rights.as_deref().unwrap_or("manage").parse().map_err(|e| ApiError::bad(format!("{e}")))?;
     let until = body.until;
     api.run(move |workspace| {
         Ok(Json(dto::SyncInvitation { invitation: workspace.invite(&books_id(&books)?, rights, until)? }))
     })
     .await
-}
-
-fn rights(text: &str) -> Result<Rights, ApiError> {
-    match text {
-        "read" => Ok(Rights::Read),
-        "write" => Ok(Rights::Write),
-        "manage" => Ok(Rights::Manage),
-        _ => Err(ApiError::bad("rights are read, write or manage")),
-    }
-}
-
-fn rights_text(rights: Rights) -> &'static str {
-    match rights {
-        Rights::Read => "read",
-        Rights::Write => "write",
-        Rights::Manage => "manage",
-    }
 }
 
 /// Removes a device or person from the books, by identity, device name or name; the key changes.
@@ -138,7 +133,7 @@ pub(crate) async fn sync_devices(
                     id: m.id,
                     name: m.name,
                     device: m.device,
-                    rights: rights_text(m.rights).into(),
+                    rights: m.rights.as_str().into(),
                     recovery: m.recovery,
                     me: m.me,
                 })
@@ -169,14 +164,13 @@ pub(crate) async fn sync_recover(
     State(api): State<Api>,
     Json(request): Json<dto::SyncRecover>,
 ) -> Result<Json<dto::SyncReport>, ApiError> {
-    let id = request.books.clone();
-    let report = api
+    let (books, report) = api
         .run(move |workspace| {
             let code = request.code.parse().map_err(|_| ApiError::bad("not a valid recovery code"))?;
-            Ok(workspace.recover(request.relay.trim(), &books_id(&request.books)?, &code, request.name.as_deref())?)
+            Ok(workspace.recover(&request.relay, &request.space, &code, request.name.as_deref())?)
         })
         .await?;
-    api.changed(&id);
+    api.changed(books.as_str());
     Ok(Json(report.into()))
 }
 
@@ -187,7 +181,7 @@ pub(crate) async fn every_minute(api: Api) {
         ticks.tick().await;
         let reports = api.run(|workspace| Ok(workspace.sync_all().unwrap_or_default())).await.unwrap_or_default();
         for (books, report) in reports {
-            if report.received > 0 {
+            if report.is_ok_and(|report| report.received > 0) {
                 api.changed(books.as_str());
             }
         }

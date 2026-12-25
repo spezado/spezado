@@ -75,7 +75,8 @@ fn booking(owner: &PartyId, date: &str, text: &str, lines: &[(&str, i128, Option
 
 /// A freelancer's books, set up in a new workspace.
 fn freelancer(scratch: &Scratch) -> (Workspace, BooksId, PartyId) {
-    let mut workspace = Workspace::create(&scratch.0, "laptop".parse().unwrap()).unwrap();
+    let mut workspace =
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let configuration = configuration(&ada, Some("de-cash-basis"), true);
     let books = workspace.set_up(person(&ada, "Ada"), configuration).unwrap();
@@ -94,7 +95,10 @@ fn books_are_set_up_booked_and_found_again() {
     );
     workspace.execute(&books, Command::Book(sale)).unwrap();
     assert!(workspace.review(&books).unwrap().is_empty(), "{:?}", workspace.review(&books));
-    assert!(matches!(Workspace::create(&scratch.0, "other".parse().unwrap()), Err(AppError::WorkspaceExists(_))));
+    assert!(matches!(
+        Workspace::create_with(&scratch.0, "other".parse().unwrap(), spezado_app::KeyPlace::Workspace),
+        Err(AppError::WorkspaceExists(_))
+    ));
     drop(workspace);
 
     let workspace = Workspace::open(&scratch.0).unwrap();
@@ -172,7 +176,8 @@ fn books_travel_as_json_lines() {
     let exported = workspace.export(&books).unwrap();
 
     let other = Scratch::new("import");
-    let mut phone = Workspace::create(&other.0, "phone".parse().unwrap()).unwrap();
+    let mut phone =
+        Workspace::create_with(&other.0, "phone".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
     assert_eq!(phone.import(&exported).unwrap(), (books.clone(), 6));
     assert_eq!(phone.import(&exported).unwrap(), (books.clone(), 0));
     assert_eq!(phone.get(&books).unwrap().events(), workspace.get(&books).unwrap().events());

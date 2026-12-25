@@ -14,6 +14,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use kernoid_spaces::SyncError;
 use librotenado::{
     BalanceError, Booking, BooksId, Chart, ChartTranslation, Clock, Configuration, Country, Currency, Date, DeviceId,
     Event, EventHash, EventSet, ObjectError, Organisation, PartyId, Person, Transaction, TransactionId,
@@ -48,7 +49,7 @@ pub use invoicing::{
 pub use obligations::Obligation;
 pub use payroll::NewEmployment;
 pub use spezado_law_de::STATES as GERMAN_STATES;
-pub use sync::{SyncMember, SyncReport, parse_invitation};
+pub use spezado_store::{KeyPlace, Member as SyncMember, RecoveryCode, Report as SyncReport, Rights};
 pub use workflows::{AccountChoice, ReadDocument, SimpleEntry, VatReturnDue, today};
 
 /// Why the workspace refused or failed.
@@ -56,7 +57,7 @@ pub use workflows::{AccountChoice, ReadDocument, SimpleEntry, VatReturnDue, toda
 pub enum AppError {
     /// The store.
     #[error(transparent)]
-    Store(#[from] StoreError),
+    Store(StoreError),
     /// A command was refused; nothing was written.
     #[error(transparent)]
     Command(#[from] CommandError),
@@ -203,8 +204,6 @@ pub struct Workspace {
     chart: Chart,
     law: Vec<Box<dyn LawModule>>,
     books: BTreeMap<BooksId, Books>,
-    /// Whether member seeds go into the operating system's key store (off with `SPEZADO_KEYCHAIN=0`).
-    keychain: bool,
 }
 
 /// The harmonised chart books are set up with.
@@ -215,7 +214,23 @@ pub fn new_id<T: FromStr>() -> T
 where
     T::Err: std::fmt::Debug,
 {
-    uuid::Uuid::now_v7().to_string().parse().expect("a UUID in its one form")
+    kernoid_base::uuid7(now_ms()).to_string().parse().expect("a UUID in its one form")
+}
+
+impl From<StoreError> for AppError {
+    fn from(error: StoreError) -> Self {
+        match error {
+            // The store and the disk are this device's; everything else of a space is synchronising.
+            StoreError::Space(SyncError::Store(_) | SyncError::Blob(_)) => AppError::Store(error),
+            StoreError::Space(_) | StoreError::Refused(_) => AppError::Sync(error.to_string()),
+            _ => AppError::Store(error),
+        }
+    }
+}
+
+/// Where a new workspace keeps its key: in the key store of the operating system, unless `SPEZADO_KEYCHAIN` is `0`.
+fn wanted_key_place() -> KeyPlace {
+    if std::env::var("SPEZADO_KEYCHAIN").is_ok_and(|v| v == "0") { KeyPlace::Workspace } else { KeyPlace::Keychain }
 }
 
 /// Milliseconds since 1970-01-01 UTC by the device's clock.
@@ -224,46 +239,60 @@ fn now_ms() -> u64 {
 }
 
 impl Workspace {
-    /// Creates a workspace in `directory` for this device.
+    /// Creates a workspace in `directory` for this device, its key in the key store of the operating system – with
+    /// `SPEZADO_KEYCHAIN=0`, or where there is none, in the workspace.
     pub fn create(directory: &Path, device: DeviceId) -> Result<Self, AppError> {
-        let store = Store::open(directory)?;
-        if let Some(existing) = store.setting(None, "device")? {
-            return Err(AppError::WorkspaceExists(existing.parse().map_err(|_| StoreError::Identity(existing))?));
-        }
-        store.set_setting(None, "device", device.as_str())?;
-        Self::load(store, device)
+        Self::create_with(directory, device, wanted_key_place())
     }
 
-    /// Opens the workspace in `directory`.
+    /// Creates a workspace with its key in a place of choice.
+    pub fn create_with(directory: &Path, device: DeviceId, key: KeyPlace) -> Result<Self, AppError> {
+        if let Some(existing) = Store::device_in(directory)? {
+            return Err(AppError::WorkspaceExists(existing));
+        }
+        Self::load(Store::create(directory, device, key)?)
+    }
+
+    /// Whether `directory` holds a workspace.
+    pub fn exists(directory: &Path) -> bool {
+        Store::exists(directory)
+    }
+
+    /// Opens the workspace in `directory`. One of a version before 0.4 is taken over ([`Workspace::moved`]).
     pub fn open(directory: &Path) -> Result<Self, AppError> {
-        if !directory.join("spezado.sqlite").exists() {
+        if !Self::exists(directory) {
             return Err(AppError::NoWorkspace);
         }
-        let store = Store::open(directory)?;
-        let device = store.setting(None, "device")?.ok_or(AppError::NoWorkspace)?;
-        let device = device.parse().map_err(|_| StoreError::Identity(device))?;
-        Self::load(store, device)
+        Self::load(Store::open(directory, wanted_key_place())?)
     }
 
-    fn load(store: Store, device: DeviceId) -> Result<Self, AppError> {
-        let mut clock = Clock::new(device.clone());
-        let mut books = BTreeMap::new();
-        for id in store.books()? {
-            let events = store.load(&id)?;
-            for (_, event) in events.ordered() {
-                clock.observe(&event.time, now_ms());
-            }
-            books.insert(id, Books::from_events(events));
-        }
+    /// Where a workspace of a version before 0.4 was left when it was taken over just now: unencrypted, to be removed
+    /// once the books are seen to be complete.
+    pub fn moved(&self) -> Option<&Path> {
+        self.store.moved()
+    }
+
+    fn load(store: Store) -> Result<Self, AppError> {
+        let device = store.device().clone();
         let law: Vec<Box<dyn LawModule>> = vec![Box::new(spezado_law_de::Germany)];
-        let keychain = std::env::var("SPEZADO_KEYCHAIN").map_or(true, |v| v != "0");
-        Ok(Workspace { store, device, clock, chart: Chart::v0_1(), law, books, keychain })
+        let clock = Clock::new(device.clone());
+        let mut workspace = Workspace { store, device, clock, chart: Chart::v0_1(), law, books: BTreeMap::new() };
+        for books in workspace.store.books().cloned().collect::<Vec<_>>() {
+            workspace.take_in(&books)?;
+        }
+        Ok(workspace)
     }
 
-    /// Whether member seeds of books synchronised from now on go into the operating system's key store – the macOS
-    /// keychain, the Windows credential manager, the Secret Service on Linux – rather than into the workspace.
-    pub fn use_keychain(&mut self, on: bool) {
-        self.keychain = on;
+    /// Reads books anew from the store: what it has, the workspace shows.
+    pub(crate) fn take_in(&mut self, books: &BooksId) -> Result<(), AppError> {
+        let events = self.store.load(books)?;
+        for (_, event) in events.ordered() {
+            self.clock.observe(&event.time, now_ms());
+        }
+        if !events.is_empty() {
+            self.books.insert(books.clone(), Books::from_events(events));
+        }
+        Ok(())
     }
 
     /// This device.
@@ -295,7 +324,7 @@ impl Workspace {
     /// before it left them. All are written, or – if one is refused – none. Returns the events written.
     pub fn execute_all(&mut self, commands: Vec<(BooksId, Command)>) -> Result<Vec<EventHash>, AppError> {
         for (id, _) in &commands {
-            if self.sync_rights(id)? == Some(librotenado::Rights::Read) {
+            if self.sync_rights(id)? == Some(Rights::Read) {
                 return Err(AppError::ReadOnly(id.clone()));
             }
         }
@@ -319,7 +348,7 @@ impl Workspace {
             let event = Event { time: self.clock.now(now_ms()), seq, prev, payload };
             let (hash, _) = books.insert(event);
             let canonical = books.events().canonical(&hash).expect("just inserted").to_vec();
-            rows.push((id, hash.to_string(), canonical));
+            rows.push((id, canonical));
             hashes.push(hash);
         }
         self.store.append(&rows)?;
@@ -712,20 +741,17 @@ impl Workspace {
             received.receive(line).map_err(|error| AppError::Import { line: number + 1, error })?;
         }
         let id = received.books().cloned().ok_or(AppError::NotFounded)?;
-        let rows: Vec<_> = received
+        let held = self.books.get(&id).map(Books::events);
+        let new: Vec<&[u8]> = received
             .ordered()
             .iter()
-            .map(|(hash, _)| (id.clone(), hash.to_string(), received.canonical(hash).expect("in the set").to_vec()))
+            .filter(|(hash, _)| held.is_none_or(|held| held.canonical(hash).is_none()))
+            .map(|(hash, _)| received.canonical(hash).expect("in the set"))
             .collect();
-        for (_, event) in received.ordered() {
-            self.clock.observe(&event.time, now_ms());
-        }
-        let new = self.store.append(&rows)?;
-        let books = self.books.entry(id.clone()).or_default();
-        let mut events = books.events().clone();
-        events.merge(&received);
-        *books = Books::from_events(events);
-        Ok((id, new))
+        let count = new.len();
+        self.store.import(&id, &new)?;
+        self.take_in(&id)?;
+        Ok((id, count))
     }
 }
 

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[package]
+name = "spezado-test-relay"
+description = "A relay of kernoid's in memory, for spezado's tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum = "=0.8.9"
+kernoid-db.workspace = true
+kernoid-relay.workspace = true
+spezado-store.workspace = true
+tokio = { version = "=1.53.3", features = ["rt-multi-thread", "net"] }
+uuid = "1"

@@ -21,6 +21,4 @@ thiserror = "=2.0.21"
 serde_json = "=1.0.157"
 
 [dev-dependencies]
-axum = "=0.8.9"
-spezado-relay.workspace = true
-tokio = { version = "=1.53.3", features = ["rt-multi-thread", "net"] }
+spezado-test-relay.workspace = true

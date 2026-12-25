@@ -4,6 +4,8 @@
 
 use std::time::Duration;
 
+use kernoid_crypt::keystore;
+use kernoid_spaces::transport::{Https, Transport};
 use librotenado::{
     AdapterError, Country, Date, Derivation, Document, DocumentId, DocumentKind, Filer, Filing, FilingId, FilingKind,
     FilingState, Payload, ReportContent, Submission, SubmissionState, SubmissionStatus, from_root, to_root,
@@ -12,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use spezado_core::Command;
 use spezado_law::{Facts, ReportBasis};
 
-use crate::{AppError, BooksId, PartyId, Workspace, new_id, sync::KEYCHAIN, today};
+use crate::{AppError, BooksId, PartyId, Workspace, new_id, today};
 
 /// The setting of a country's adapter, in the workspace: `adapter:DE`.
 fn setting_key(country: Country) -> String {
@@ -20,7 +22,7 @@ fn setting_key(country: Country) -> String {
 }
 
 /// The largest answer read from an adapter: receipts are protocols and notices, not archives.
-const MAX_ANSWER: u64 = 64 * 1024 * 1024;
+const MAX_ANSWER: usize = 64 * 1024 * 1024;
 
 /// Where a country's adapter is, and how this device authenticates itself to it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -59,16 +61,7 @@ impl Workspace {
         if token.is_empty() {
             return Err(AppError::Adapter("an adapter needs a token".into()));
         }
-        let account = format!("adapter {country} {}", self.device);
-        let stored = self.keychain
-            && keyring::Entry::new(KEYCHAIN, &account)
-                .and_then(|entry| entry.set_secret(token.as_bytes()).and_then(|()| entry.get_secret()))
-                .is_ok_and(|back| back == token.as_bytes());
-        let setting = AdapterSetting {
-            url: url.to_owned(),
-            token: if stored { String::new() } else { token.to_owned() },
-            token_in: stored.then(|| "keychain".to_owned()),
-        };
+        let setting = AdapterSetting { url: url.to_owned(), token: token.to_owned(), token_in: None };
         let json = serde_json::to_string(&setting).map_err(|e| AppError::Adapter(e.to_string()))?;
         Ok(self.store.set_setting(None, &setting_key(country), &json)?)
     }
@@ -297,42 +290,33 @@ impl Workspace {
         let setting =
             self.adapter_setting(country)?.ok_or_else(|| AppError::Adapter(format!("no adapter set for {country}")))?;
         let token = match setting.token_in.as_deref() {
-            Some("keychain") => keyring::Entry::new(KEYCHAIN, &format!("adapter {country} {}", self.device))
-                .and_then(|entry| entry.get_secret())
-                .ok()
-                .and_then(|secret| String::from_utf8(secret).ok())
-                .ok_or_else(|| {
-                    AppError::Adapter("the adapter's token is not in the key store of this device".into())
-                })?,
+            // Of a workspace before 0.4, whose device had the name without the `-2` (spezado-store).
+            Some("keychain") => {
+                let device = self.device.as_str();
+                let account = format!("adapter {country} {}", device.strip_suffix("-2").unwrap_or(device));
+                keystore::get("spezado", &account)
+                    .ok()
+                    .flatten()
+                    .and_then(|secret| String::from_utf8(secret).ok())
+                    .ok_or_else(|| AppError::Adapter("set the adapter again: its token is not on this device".into()))?
+            }
             _ => setting.token.clone(),
         };
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .timeout_global(Some(Duration::from_secs(300)))
-            .build()
-            .into();
         let authorization = format!("Bearer {token}");
-        let unreachable = |e: ureq::Error| AppError::Adapter(format!("the adapter {}: {e}", setting.url));
-        let mut response = match body {
-            Some(body) => agent
-                .post(format!("{}/filings", setting.url))
-                .header("Authorization", &authorization)
-                .header("Content-Type", "application/json")
-                .send(body)
-                .map_err(unreachable)?,
-            None => agent
-                .get(format!("{}/filings/{filing}", setting.url))
-                .header("Authorization", &authorization)
-                .call()
-                .map_err(unreachable)?,
+        let mut headers = vec![("Authorization", authorization.as_str())];
+        let (method, address) = match &body {
+            Some(_) => ("POST", format!("{}/filings", setting.url)),
+            None => ("GET", format!("{}/filings/{filing}", setting.url)),
         };
-        let code = response.status().as_u16();
-        let answer = response
-            .body_mut()
-            .with_config()
-            .limit(MAX_ANSWER)
-            .read_to_vec()
-            .map_err(|e| AppError::Adapter(format!("the adapter's answer: {e}")))?;
+        if body.is_some() {
+            headers.push(("Content-Type", "application/json"));
+        }
+        let (code, answer) = Https::new(Duration::from_secs(300))
+            .send(method, &address, &headers, body)
+            .map_err(|e| AppError::Adapter(format!("the adapter {}: {e}", setting.url)))?;
+        if answer.len() > MAX_ANSWER {
+            return Err(AppError::Adapter("the adapter's answer is too large".into()));
+        }
         if !(200..300).contains(&code) {
             let message = from_root::<AdapterError>(&answer)
                 .map_or_else(|_| String::from_utf8_lossy(&answer).into_owned(), |error| error.message);

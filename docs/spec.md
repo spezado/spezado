@@ -50,14 +50,15 @@ One core, three roles, one protocol:
 
 - **Client** – the full core on a device: standalone, on the command line and in a terminal interface, and behind
   the open API for the web app and the apps.
-- **Relay** – stores and forwards events it cannot read (end-to-end encrypted); anyone can run one for themselves or
-  for others.
+- **Relay** – stores and forwards events it cannot read (end-to-end encrypted): kernoid's; anyone can run one for
+  themselves or for others.
 - **Server** – a trusted peer that processes plain text: recognition, scheduled bank retrieval, filings, accounts and
   roles of a team.
 
 ## 5. Architecture
 
-- **Rust** for the core, the command line and terminal interface, the API, relay and server – one binary.
+- **Rust** for the core, the command line and terminal interface, the API and server – one binary; on [kernoid](https://kernoid.dev) for
+  what is not accounting: encrypted spaces and their relay, storage, keys, HTTP.
 - **The open API** is the line between spezado and everything around it: HTTP and JSON, described in OpenAPI from the
   code, with generated clients. A spezado on the same device, in the local network or on a server; devices pair once
   by code or QR code and get a token each, which can be revoked (**OPEN**: accounts on servers – passkeys, OIDC).
@@ -66,14 +67,19 @@ One core, three roles, one protocol:
 - **Desktop and mobile apps:** Flutter, MIT, in their own repository ([spezado/apps](https://github.com/spezado/apps)),
   talking to spezado through the API only – they contain neither the core nor the librotenado library, and can be
   distributed through app stores.
-- **Storage:** one SQLite database per workspace holds every set of books, so that books that belong together are
-  written in one transaction; originals as files named by their hash. On a server PostgreSQL and S3-compatible
+- **Storage:** one SQLite database per workspace, encrypted with SQLCipher, holds every set of books, so that books that
+  belong together are written in one transaction; originals beside it, each sealed with its books' key. Each set of
+  books is a space of kernoid's with two streams: the books' events after librotenado and nothing else, and what
+  spezado needs to carry them – where originals are, events taken over from elsewhere, until when a device may read.
+  Events of devices outside the space are kept as they were, their hashes unchanged; the device that brought them
+  vouches for them. On a server PostgreSQL and S3-compatible
   storage (**OPEN**). Archives in open formats; each set of books can be exported and imported on its own.
 - **Books stay apart:** one set of books per organisation or person – the unit of sharing and encryption. A business
   transaction across books (a bill partly private) is one booking in each, linked by a `transaction` (librotenado
   0002) and written together.
 - **Synchronisation:** a growing set of events, hybrid logical clocks, a hash chain per device, a review list
-  (librotenado 0002); encryption for groups after librotenado 0006.
+  (librotenado 0002); encryption, roster and relay after kernoid's KPR 0012, which meets what librotenado 0006 asks
+  of a carrier.
 
 ### Crates
 
@@ -82,7 +88,7 @@ One core, three roles, one protocol:
 | `spezado-core` | the books over librotenado's event set; commands checked into events; journal and review list – pure, no I/O |
 | `spezado-law` | the interface of law modules: facts of an owner in, charts, tax codes, reports and periods out |
 | `spezado-law-de` | German law |
-| `spezado-store` | events in SQLite, originals as files |
+| `spezado-store` | each set of books as an encrypted space of kernoid's: events, originals, settings, sharing |
 | `spezado-app` | the workspace: stamping, storing and applying commands all or none, workflows, reports, export and import |
 | `spezado-tui`, `spezado-api` | the terminal interface and the API, through `spezado-app` only |
 | `spezado` | the binary: the command line, `tui`, `serve` |
@@ -127,12 +133,12 @@ One core, three roles, one protocol:
 
 ## 9. State
 
-Milestone 5, first stage – a person's own devices, after librotenado 0006:
+Milestone 5, first stage – a person's own devices. Since 0.4 on kernoid's spaces and relay; before, on a protocol and a
+relay of its own:
 
-- `spezado relay` holds, per set of books, the ordered member list and the envelopes of events and originals, and
-  checks signatures, the rules of the member list and who may write – never content. It speaks HTTP behind a reverse
-  proxy that terminates TLS.
-- A device **starts** synchronising books: it founds their member list with itself and a **recovery code** – shown
+- The relay is `kernoid-relay`: it holds, per set of books, the roster of devices and the encrypted events and
+  originals, and checks signatures and who may write – never content.
+- A device **starts** synchronising books: it brings their space to the relay, with a **recovery code** – shown
   once, for paper – and sends every event and original, encrypted with the books key.
 - Another device of the person **joins** with an invitation (relay, books, a secret; good for a day); the inviting
   device adds it at its next synchronisation, after checking the proof. The new device unwraps the key and the chain
@@ -143,7 +149,8 @@ Milestone 5, first stage – a person's own devices, after librotenado 0006:
   key changes), read-only books refuse commands; seeds in the key store of the system; the seller's details,
   customers and series of invoice numbers per device as events (librotenado 0.6); `serve --listen` for other
   devices over TLS with a certificate of the workspace's own, its fingerprint in the pairing link and a QR code.
-- **OPEN:** access for a limited time, an auditor for one period.
+- Access for a limited time ends when a device that manages the books synchronises after the day; the relay does not know
+  the day (**OPEN**: an end the relay enforces; an auditor for one period).
 
 
 Version 0.1.0, a preview – for trying out, not for a real tax return: the German mappings are drafts until tax

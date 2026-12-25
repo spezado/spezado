@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# A relay with Docker Compose: `docker compose up -d` next to this file. It listens on this machine only – put a
-# reverse proxy that speaks TLS in front of it (docs: Synchronisation, Running a relay). Set SPEZADO_VERSION to the
-# release to run; the relay keeps its data in the volume `relay`.
+# A relay for spezado with Docker Compose: kernoid's (docs: Synchronisation, Running a relay).
+#   docker compose up -d
+#   docker compose exec relay kernoid-relay keys add "Ada"
+# prints a key to found spaces with (`spezado sync start --key`). It listens on this machine only – put a reverse proxy
+# that speaks TLS in front of it, and name its address in KERNOID_RELAY__HTTP__TRUSTED_PROXIES.
 services:
   relay:
-    image: ghcr.io/spezado/spezado:${SPEZADO_VERSION:?set SPEZADO_VERSION to the version of a release}
-    command: ["relay", "--data", "/data", "--listen", "0.0.0.0:8049"]
+    image: ${KERNOID_RELAY_IMAGE:-ghcr.io/kernoid/kernoid-relay:0.10.0}
+    environment:
+      KERNOID_RELAY__DOMAINS: '["spezado"]'
+      KERNOID_RELAY__FOUNDING: key
     ports:
-      - "127.0.0.1:8049:8049"
+      - "127.0.0.1:8480:8480"
     volumes:
       - relay:/data
     restart: unless-stopped
@@ -18,6 +22,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    stop_grace_period: 45s
 
 volumes:
   relay:

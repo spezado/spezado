@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# The image of spezado for servers – a relay, or `spezado serve --listen` –, built by the release workflow from the
+# The image of spezado for servers – `spezado serve --listen` –, built by the release workflow from the
 # Linux binaries it builds anyway: the build context holds them as spezado-amd64 and spezado-arm64. No RUN step, so
 # that every platform builds without emulation. The base is Debian trixie (its glibc is new enough for binaries built
 # on Ubuntu 24.04), pinned by digest.
@@ -8,7 +8,7 @@ FROM debian:trixie-slim@sha256:f6b08b09a05725f9431502d3b5714f5c4576e82c1a84fa1de
 ARG TARGETARCH
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="spezado" \
-      org.opencontainers.image.description="Free accounting for everyone – the relay and the server" \
+      org.opencontainers.image.description="Free accounting for everyone – the server" \
       org.opencontainers.image.source="https://github.com/spezado/spezado" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.version="${VERSION}"
@@ -21,6 +21,8 @@ COPY LICENSES /usr/share/doc/spezado/LICENSES
 COPY --chown=65532:65532 --chmod=0700 data /data
 USER 65532:65532
 VOLUME /data
-EXPOSE 8049
+# A container has no key store: the key of the workspace is in the volume.
+ENV SPEZADO_DIR=/data SPEZADO_KEYCHAIN=0
+EXPOSE 8443
 ENTRYPOINT ["spezado"]
-CMD ["relay", "--data", "/data", "--listen", "0.0.0.0:8049"]
+CMD ["serve", "--listen", "0.0.0.0:8443"]
