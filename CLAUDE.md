@@ -28,7 +28,8 @@ terminal, the web app, the command line and the API.
 - `spezado-store` – on kernoid's spaces (`Streams` over its SQLite store): one database for all books of a workspace,
   encrypted with SQLCipher; each set of books a space with the books' stream (librotenado's events alone) and the space
   stream (`Carried`: where the books and originals are, imported events, ends of access). `folder.rs` the files, the key
-  and the way from 0.3, `sharing.rs` relay, invitations, rights, `gate.rs` the transport, open only while synchronising.
+  and the way from 0.3, `sharing.rs` relay, invitations, rights; what is written is sent when synchronising
+  (`Streams::sending_at_sync`).
   Tests make workspaces with `KeyPlace::Workspace` – never the key store of the machine – and use
   `spezado-test-relay`, kernoid's relay in memory.
 - `spezado-receipts` – the archive of receipts on `aktujo-sdk`: a space per books, reading (OCR), what a text says as a receipt,

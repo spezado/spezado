@@ -194,9 +194,8 @@ impl Store {
         if let Some(name) = name.filter(|name| !name.trim().is_empty()) {
             self.carry(&space, &Carried::DeviceNamed { name: name.trim().to_owned() })?;
         }
-        let gate = self.gate.clone();
         // A publication that broke off goes on where it stopped; the code is kept until it is through.
-        gate.with(|| self.streams.publish(&space, relay.trim(), key))?;
+        self.streams.publish(&space, relay.trim(), key)?;
         self.set_setting(None, &recovery_setting(&space), "")?;
         self.read_spaces()?;
         Ok((space, code))
@@ -232,8 +231,7 @@ impl Store {
         {
             return Err(refused("these books are on this device already"));
         }
-        let gate = self.gate.clone();
-        let space = gate.with(|| self.streams.join(invitation, name, name))?;
+        let space = self.streams.join(invitation, name, name)?;
         let mut joining = self.list::<(BooksId, SpaceId)>(JOINING)?;
         joining.retain(|(of, _)| *of != books);
         joining.push((books.clone(), space));
@@ -249,8 +247,6 @@ impl Store {
         code: &RecoveryCode,
         name: Option<&str>,
     ) -> Result<(BooksId, Report), StoreError> {
-        let gate = self.gate.clone();
-        let _open = gate.open();
         let report = self.streams.recover(relay.trim(), space, code, name)?;
         self.read_spaces()?;
         let books = self.books.iter().find(|(_, kept)| kept.space == *space).map(|(books, _)| books.clone());
@@ -266,8 +262,6 @@ impl Store {
         if self.streams.relay(&space)?.is_none() {
             return Err(refused("these books are not synchronised"));
         }
-        let gate = self.gate.clone();
-        let _open = gate.open();
         let done = self.streams.sync(&space)?;
         let mut report = Report {
             received: done.received,
@@ -292,15 +286,20 @@ impl Store {
 
         // Until when a device may read is written once it is known which device came with the invitation.
         let mut limited = self.list::<Limited>(LIMITED)?;
-        for (device, invitation) in done.added.iter().zip(&done.added_with) {
+        let mut noted = false;
+        for device in &done.added {
             let roster = self.streams.roster(&space)?;
             report.added.push(roster.device(device).map(|device| name_of(&kept, device)).unwrap_or_default());
-            let invitation = invitation.to_string();
+            let Some(invitation) = self.streams.came_with(&space, device)?.map(|id| id.to_string()) else { continue };
             if let Some(at) = limited.iter().position(|l| l.space == space && l.invitation == invitation) {
                 self.carry(&space, &Carried::AccessEnds { device: *device, until: limited[at].until })?;
                 limited.remove(at);
                 self.set_list(LIMITED, &limited)?;
+                noted = true;
             }
+        }
+        if noted {
+            self.streams.sync(&space)?;
         }
         if !done.added.is_empty() {
             self.read_spaces()?;
@@ -419,8 +418,6 @@ impl Store {
             return Err(refused("this device cannot remove itself"));
         }
         let space = self.kept(books)?.space.clone();
-        let gate = self.gate.clone();
-        let _open = gate.open();
         self.remove(&space, &member.id.parse().map_err(|_| refused("not a device's identity"))?)?;
         // The next generation of every stream, so that nothing more reaches it.
         self.streams.sync(&space)?;
