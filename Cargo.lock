@@ -5286,6 +5286,7 @@ dependencies = [
 name = "spezado-store"
 version = "0.4.0"
 dependencies = [
+ "jiff",
  "kernoid-base",
  "kernoid-blob",
  "kernoid-codec",
@@ -5294,6 +5295,7 @@ dependencies = [
  "librotenado",
  "serde",
  "serde_json",
+ "spezado-test-relay",
  "thiserror 2.0.21",
 ]
 

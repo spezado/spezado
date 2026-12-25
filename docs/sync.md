@@ -71,8 +71,10 @@ spezado sync invite --rights read      # for the tax adviser
 spezado sync invite --rights read --until 2027-03-31   # an auditor, for the time of the audit
 ```
 
-With `--until`, a device that may manage the books removes the invited one at its next synchronisation after that day, and
-the keys change. The relay does not know the day: until a managing device synchronises, access goes on.
+With `--until`, access ends with that day, where the inviting device is: the relay hands the invited device nothing after
+it, and takes nothing from it, whether or not another device is running. A device invited for a time cannot invite another
+for longer. At its next synchronisation, a device that may manage the books removes the invited one, and the keys change.
+The relay sees the day, and has to be of a version of kernoid that knows such ends.
 
 The web app offers the same when inviting and shows what every device may do.
 

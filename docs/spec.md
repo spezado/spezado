@@ -70,7 +70,7 @@ One core, three roles, one protocol:
 - **Storage:** one SQLite database per workspace, encrypted with SQLCipher, holds every set of books, so that books that
   belong together are written in one transaction; originals beside it, each sealed with its books' key. Each set of
   books is a space of kernoid's with two streams: the books' events after librotenado and nothing else, and what
-  spezado needs to carry them – where originals are, events taken over from elsewhere, until when a device may read.
+  spezado needs to carry them – where originals are, events taken over from elsewhere.
   Events of devices outside the space are kept as they were, their hashes unchanged; the device that brought them
   vouches for them. On a server PostgreSQL and S3-compatible
   storage (**OPEN**). Archives in open formats; each set of books can be exported and imported on its own.
@@ -149,8 +149,8 @@ relay of its own:
   key changes), read-only books refuse commands; seeds in the key store of the system; the seller's details,
   customers and series of invoice numbers per device as events (librotenado 0.6); `serve --listen` for other
   devices over TLS with a certificate of the workspace's own, its fingerprint in the pairing link and a QR code.
-- Access for a limited time ends when a device that manages the books synchronises after the day; the relay does not know
-  the day (**OPEN**: an end the relay enforces; an auditor for one period).
+- Access for a limited time is ended by the relay after the day, which is in the roster of the space; a device that
+  manages the books then removes the device, and the keys change (**OPEN**: an auditor for one period).
 
 
 Version 0.1.0, a preview – for trying out, not for a real tax return: the German mappings are drafts until tax

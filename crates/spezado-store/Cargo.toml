@@ -18,7 +18,11 @@ kernoid-blob.workspace = true
 kernoid-codec = { workspace = true, features = ["base64"] }
 kernoid-crypt = { workspace = true, features = ["keystore", "spaces"] }
 kernoid-spaces = { workspace = true, features = ["native", "sqlcipher"] }
+jiff = "=1.0.3"
 librotenado.workspace = true
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 thiserror = "=2.0.21"
+
+[dev-dependencies]
+spezado-test-relay = { path = "../spezado-test-relay" }

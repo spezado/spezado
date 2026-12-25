@@ -4,7 +4,7 @@
 //! Each set of books is a space: end-to-end encrypted, on this device alone until it is brought to a relay. A space of
 //! books has two streams. The **books' stream** holds librotenado's events and nothing else. The **space stream** holds
 //! what spezado needs to carry them ([`Carried`]): which stream the books are in, where the originals of documents are,
-//! events taken over from elsewhere, until when a device may read.
+//! events taken over from elsewhere.
 //!
 //! On the device, a workspace is one database encrypted with SQLCipher and the originals beside it, each sealed with
 //! its books' key. The database's key is in the key store of the operating system ([`KeyPlace`]). The store knows
@@ -26,7 +26,7 @@ use kernoid_base::{
 use kernoid_blob::FolderBlobs;
 use kernoid_crypt::{
     Domain,
-    stream::{DeviceKeyId, Roster, StreamId},
+    stream::{Roster, StreamId},
 };
 use kernoid_spaces::{
     SyncError,
@@ -37,7 +37,7 @@ use kernoid_spaces::{
     },
     streams::Streams,
 };
-use librotenado::{BooksId, ContentHash, Date, EventHash, EventSet};
+use librotenado::{BooksId, ContentHash, EventHash, EventSet};
 use serde::{Deserialize, Serialize};
 
 use folder::{DATABASE, ORIGINALS};
@@ -112,8 +112,6 @@ pub(crate) enum Carried {
     /// Events of these books by devices that are not in the space – of a workspace before 0.4, or imported –, as JSON
     /// Lines in an original. The device that wrote this vouches for them; their hashes and chains stay as they were.
     EventsImported { parts: Vec<ContentHash> },
-    /// The last day a device may read and write; a device that manages the books removes it after that.
-    AccessEnds { device: DeviceKeyId, until: Date },
     /// What people call the device that wrote this.
     DeviceNamed { name: String },
     /// Who had the device that wrote this write these events: people on a server.
@@ -137,7 +135,6 @@ pub(crate) struct Kept {
     pub stream: StreamId,
     pub originals: BTreeMap<ContentHash, Vec<ContentHash>>,
     pub imported: Vec<Vec<ContentHash>>,
-    pub ends: BTreeMap<DeviceKeyId, Date>,
     pub names: BTreeMap<DeviceId, String>,
     /// For whom events were written, and the device that says so.
     pub authors: Arc<BTreeMap<EventHash, (DeviceId, Author)>>,
@@ -252,7 +249,7 @@ impl Store {
         let log = self.streams.log(space, &self.streams.space_stream(space)?)?;
         let mut of = None;
         let (mut originals, mut imported) = (BTreeMap::new(), Vec::new());
-        let (mut ends, mut names, mut authors) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+        let (mut names, mut authors) = (BTreeMap::new(), BTreeMap::new());
         for (_, event) in log.ordered() {
             // What a later version writes is passed over.
             let Ok(carried) = event.payload::<Carried>() else { continue };
@@ -261,7 +258,6 @@ impl Store {
                 Carried::BooksKept { books, stream } => _ = of.get_or_insert((books, stream)),
                 Carried::OriginalKept { hash, parts } => _ = originals.entry(hash).or_insert(parts),
                 Carried::EventsImported { parts } => imported.push(parts),
-                Carried::AccessEnds { device, until } => _ = ends.insert(device, until),
                 Carried::DeviceNamed { name } => _ = names.insert(event.device().clone(), name),
                 Carried::WrittenFor { events, account, name } => {
                     for written in events {
@@ -272,9 +268,8 @@ impl Store {
             }
         }
         let authors = Arc::new(authors);
-        Ok(of.map(|(books, stream)| {
-            (books, Kept { space: space.clone(), stream, originals, imported, ends, names, authors })
-        }))
+        Ok(of
+            .map(|(books, stream)| (books, Kept { space: space.clone(), stream, originals, imported, names, authors })))
     }
 
     pub(crate) fn kept(&self, books: &BooksId) -> Result<&Kept, StoreError> {
@@ -304,7 +299,6 @@ impl Store {
             stream,
             originals: BTreeMap::new(),
             imported: vec![],
-            ends: BTreeMap::new(),
             names: BTreeMap::new(),
             authors: Arc::default(),
         };
