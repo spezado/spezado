@@ -3,7 +3,6 @@
 
 use std::{
     collections::BTreeMap,
-    io::Write,
     time::{Duration, Instant},
 };
 
@@ -15,6 +14,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use kernoid_codec::zip::ZipWriter;
 use librotenado::{AccountId, Booking, BooksId, Document, DocumentId, EntryReference, InvoiceSide, PartyId, Payload};
 use serde::Deserialize;
 use spezado_app::{OpenEntry, Source, Workspace, today};
@@ -527,14 +527,12 @@ async fn gobd(
         let owner = owner(workspace, &books)?;
         let date = |text: &str| text.parse().map_err(|_| ApiError::bad(format!("not a date YYYY-MM-DD: {text:?}")));
         let files = workspace.gobd_files(&books, &owner, date(&period.from)?, date(&period.to)?)?;
-        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-        let failed = |e: &dyn std::fmt::Display| ApiError(axum::http::StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+        let failed = |e: std::io::Error| ApiError(axum::http::StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+        let mut zip = ZipWriter::new(Vec::new(), jiff::Timestamp::now());
         for file in files {
-            zip.start_file(file.path, options).map_err(|e| failed(&e))?;
-            zip.write_all(&file.content).map_err(|e| failed(&e))?;
+            zip.add(&file.path, &file.content).map_err(failed)?;
         }
-        let bytes = zip.finish().map_err(|e| failed(&e))?.into_inner();
+        let bytes = zip.finish().map_err(failed)?;
         let name = format!("gobd-{}-{}.zip", period.from, period.to);
         Ok((
             [

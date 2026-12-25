@@ -17,11 +17,19 @@ use axum::{
     middleware::{self, Next},
     response::{Html, IntoResponse, Response},
 };
+use kernoid_codec::hex;
+pub use kernoid_config::serve::shutdown_signal;
+use kernoid_config::serve::{
+    forwarded,
+    gate::{self, Bodies, Gate},
+    listener,
+};
+use kernoid_crypt::secret;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use spezado_app::{AppError, Workspace, new_id, today};
 use spezado_core::CommandError;
 use tokio::sync::broadcast;
+use tokio_rustls::TlsAcceptor;
 
 mod assets;
 pub mod dto;
@@ -99,6 +107,9 @@ struct DeviceRecord {
 /// Where the paired devices are kept in the workspace.
 const DEVICES: &str = "api-devices";
 
+/// The largest file taken: invoices, photos, statements.
+const MAX_FILE: usize = 32 * 1024 * 1024;
+
 /// How long a pairing code is valid.
 const PAIRING: Duration = Duration::from_secs(15 * 60);
 
@@ -111,15 +122,14 @@ pub struct Api {
     pending: Arc<Mutex<records::Pending>>,
 }
 
-/// Random hexadecimal digits from the operating system.
-fn random_hex(bytes: usize) -> String {
-    let mut buffer = vec![0u8; bytes];
-    getrandom::fill(&mut buffer).expect("the operating system's randomness");
-    hex::encode(buffer)
+/// The hash a token is stored and found by.
+fn hash(token: &str) -> String {
+    hex::encode(secret::lookup_hash(token))
 }
 
-fn hash(token: &str) -> String {
-    hex::encode(Sha256::digest(token.as_bytes()))
+/// No randomness, no secrets.
+fn no_randomness(error: secret::NoRandomness) -> ApiError {
+    ApiError(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }
 
 impl Api {
@@ -136,7 +146,7 @@ impl Api {
 
     /// A new code to pair a device with, valid for a quarter of an hour; the one before stops being valid.
     pub fn pairing_code(&self) -> String {
-        let code = random_hex(5);
+        let code = secret::code(b"0123456789abcdef", 10).expect("the operating system's randomness");
         self.set_pairing_code(&code);
         code
     }
@@ -181,13 +191,16 @@ impl Api {
         {
             let mut pairing = self.pairing.lock().expect("the pairing code");
             match pairing.as_ref() {
-                Some((code, until)) if *code == request.code.trim().to_lowercase() && Instant::now() < *until => {
+                Some((code, until))
+                    if secret::eq(code.to_lowercase().as_bytes(), request.code.trim().to_lowercase().as_bytes())
+                        && Instant::now() < *until =>
+                {
                     *pairing = None;
                 }
                 _ => return Err(ApiError(StatusCode::FORBIDDEN, "the code is not valid".into())),
             }
         }
-        let token = random_hex(32);
+        let token = secret::token().map_err(no_randomness)?;
         let device = DeviceRecord {
             id: new_id::<librotenado::DocumentId>().to_string(),
             name: request.name.trim().chars().take(80).collect(),
@@ -274,7 +287,6 @@ const NO_WEB_APP: &str = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8
 /// The router: the API under `/api/v1`, and the web app around it.
 pub fn router(api: Api) -> Router {
     let open = routes::open();
-    // Files of up to 32 MB: invoices, photos, statements.
     let protected = routes::protected()
         .merge(records::routes())
         .merge(assets::routes())
@@ -282,7 +294,7 @@ pub fn router(api: Api) -> Router {
         .merge(invoices::routes())
         .merge(sync::routes())
         .merge(filings::routes())
-        .layer(axum::extract::DefaultBodyLimit::max(32 * 1024 * 1024))
+        .layer(axum::extract::DefaultBodyLimit::max(MAX_FILE))
         .route_layer(middleware::from_fn_with_state(api.clone(), authorise));
     Router::new()
         .nest("/api/v1", open.merge(protected).fallback(|| async { ApiError::not_found("no such route of the API") }))
@@ -316,6 +328,17 @@ impl Pairing {
     }
 }
 
+/// How long open requests may still take once the server is told to stop.
+const GRACE: Duration = Duration::from_secs(5);
+
+/// Bounds what one address of the network may ask: a code to pair with cannot be guessed, nor the memory filled.
+fn beyond_this_device(app: Router) -> Router {
+    let bodies = Bodies { most: MAX_FILE, memory: 8 * MAX_FILE, timeout: Duration::from_secs(5 * 60) };
+    let known = forwarded::Listener { trusted_proxies: vec![], headers: Default::default(), tls: true };
+    app.layer(middleware::from_fn_with_state(Arc::new(Gate::new(20, 200, bodies)), gate::layer))
+        .layer(middleware::from_fn_with_state(known, forwarded::layer))
+}
+
 /// Serves the API and the web app for a workspace at `listen` until interrupted. On the device itself (a loopback
 /// address) it speaks HTTP; to other devices only TLS, with a certificate of the workspace's own made for `host` –
 /// the name other devices reach this one by. The pairing code is `pairing` when given, else made up. `ready` is told
@@ -340,36 +363,19 @@ pub fn serve(
             None => api.pairing_code(),
         };
         tokio::spawn(sync::every_minute(api.clone()));
-        match tls {
-            None => {
-                let listener = tokio::net::TcpListener::bind(listen).await?;
-                let address = listener.local_addr()?;
-                let pairing = Pairing(api.clone());
-                ready(&Serving { link: format!("http://{address}/#pair={code}"), code, fingerprint: None, pairing });
-                axum::serve(listener, router(api)).with_graceful_shutdown(stop).await?;
-            }
-            Some((config, fingerprint)) => {
-                let handle = axum_server::Handle::new();
-                let stopping = handle.clone();
-                tokio::spawn(async move {
-                    stop.await;
-                    stopping.graceful_shutdown(Some(std::time::Duration::from_secs(5)));
-                });
-                let server =
-                    axum_server::bind_rustls(listen, axum_server::tls_rustls::RustlsConfig::from_config(config))
-                        .handle(handle.clone());
-                let pairing = Pairing(api.clone());
-                let serving = tokio::spawn(server.serve(router(api).into_make_service()));
-                let address = handle.listening().await.unwrap_or(listen);
-                ready(&Serving {
-                    link: format!("https://{host}:{}/#pair={code}&fingerprint={fingerprint}", address.port()),
-                    code,
-                    fingerprint: Some(fingerprint),
-                    pairing,
-                });
-                serving.await.map_err(std::io::Error::other)??;
-            }
+        let listener = tokio::net::TcpListener::bind(listen).await?;
+        let address = listener.local_addr()?;
+        let mut app = router(api.clone());
+        if tls.is_some() {
+            app = beyond_this_device(app);
         }
+        let (acceptor, fingerprint) = tls.map(|(config, fingerprint)| (TlsAcceptor::from(config), fingerprint)).unzip();
+        let link = match &fingerprint {
+            None => format!("http://{address}/#pair={code}"),
+            Some(fingerprint) => format!("https://{host}:{}/#pair={code}&fingerprint={fingerprint}", address.port()),
+        };
+        ready(&Serving { link, code, fingerprint, pairing: Pairing(api) });
+        listener::serve(listener, acceptor, app, stop, GRACE).await?;
         Ok(())
     })
 }

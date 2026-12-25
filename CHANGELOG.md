@@ -13,6 +13,8 @@
   `/sync/recover`, `key`, `rejected`). What fails for one set of books no longer keeps the others from synchronising.
   The relay reads the names devices join with, and does not know the day of `--until`: a device that manages the books
   removes the invited one at its next synchronisation after it.
+- Serving, TLS, tokens, QR codes and ZIP files are kernoid's, too: `serve --listen` speaks HTTP/2, bounds what one address
+  may ask, and a new certificate holds for 20 years; paired devices and certificates made before stay valid.
 - The container image runs `spezado serve`; `deploy/compose.yaml` starts kernoid's relay.
 
 - **Payroll and taxes in the web app and the terminal:** the pages *Payroll* (employees, payslips computed and booked,

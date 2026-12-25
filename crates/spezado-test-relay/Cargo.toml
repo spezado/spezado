@@ -17,5 +17,5 @@ axum = "=0.8.9"
 kernoid-db.workspace = true
 kernoid-relay.workspace = true
 spezado-store.workspace = true
-tokio = { version = "=1.53.3", features = ["rt-multi-thread", "net"] }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "net"] }
 uuid = "1"
