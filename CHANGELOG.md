@@ -11,8 +11,8 @@
   shared anew. `spezado sync start --key` for relays that ask for one; it shows the space of the books, which
   `spezado sync recover` takes instead of `--books` (API: `space` in the answer of `/sync/start` and in
   `/sync/recover`, `key`, `rejected`). What fails for one set of books no longer keeps the others from synchronising.
-  The relay reads the names devices join with, and does not know the day of `--until`: a device that manages the books
-  removes the invited one at its next synchronisation after it.
+  The relay reads the names devices join with. It ends access with `--until` itself, after the day, whether or not a device
+  that manages the books is running.
 - **Receipts are read**, on [aktujo](https://aktujo.dev): a photo or a PDF without an e-invoice is read by its text, by OCR
   on the device if need be, and becomes a booking proposal – issuer, date, total, divided by the rates of VAT it shows,
   on the account of the last booking with the same issuer –, to be checked; the account can be changed. Documents are

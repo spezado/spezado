@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use librotenado::{BooksId, Date};
 use spezado_store::{KeyPlace, Member, RecoveryCode, Report, Rights, books_of_invitation};
 
-use crate::{AppError, Workspace, workflows::today};
+use crate::{AppError, Workspace};
 
 impl Workspace {
     /// Where the key of the workspace is kept on this device.
@@ -99,7 +99,7 @@ impl Workspace {
     pub fn sync(&mut self, books: &BooksId) -> Result<Report, AppError> {
         let count = |workspace: &Self| workspace.books.get(books).map_or(0, |books| books.events().len());
         let before = count(self);
-        let mut report = self.store.sync(books, today())?;
+        let mut report = self.store.sync(books)?;
         if !report.waiting && (report.received > 0 || before == 0) {
             self.take_in(books)?;
         }

@@ -12,8 +12,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{Carried, Kept, RecoveryCode, Store, StoreError, recovery_setting, refused};
 
-/// Where the invitations are kept that let in for a time.
-const LIMITED: &str = "limited invitations";
 /// Where the books are kept that this device asked to join.
 const JOINING: &str = "joining";
 /// What tells the books of an invitation, behind what kernoid reads.
@@ -111,12 +109,22 @@ pub struct Member {
     pub me: bool,
 }
 
-/// An invitation made here that lets in until a day.
-#[derive(Debug, Serialize, Deserialize)]
-struct Limited {
-    space: SpaceId,
-    invitation: String,
-    until: Date,
+/// The moment a last day is over where this device is, in seconds since 1970.
+fn end_of(day: Date) -> Result<u64, StoreError> {
+    jiff::civil::Date::new(day.year() as i16, day.month() as i8, day.day() as i8)
+        .and_then(|day| day.tomorrow()?.to_zoned_datetime(jiff::tz::TimeZone::system()))
+        .map_err(refused)?
+        .timestamp()
+        .as_second()
+        .try_into()
+        .map_err(refused)
+}
+
+/// The last day of access that ends at a moment, where this device is.
+fn last_day(end: u64) -> Option<Date> {
+    let last = jiff::Timestamp::from_second(i64::try_from(end).ok()? - 1).ok()?;
+    let day = last.to_zoned_datetime(jiff::tz::TimeZone::system()).date();
+    Date::new(day.year() as u16, day.month() as u8, day.day() as u8)
 }
 
 /// The books an invitation is to, and the invitation as kernoid reads it.
@@ -202,8 +210,18 @@ impl Store {
     }
 
     /// An invitation, good for a day: for another device of this device's person (`manage`), or for another person with
-    /// less. The device is added when this one synchronises after it asked.
+    /// less. The device is added when this one synchronises after it asked. After the day `until`, as it ends where this
+    /// device is, the relay serves the invited one nothing.
     pub fn invite(&self, books: &BooksId, rights: Rights, until: Option<Date>) -> Result<String, StoreError> {
+        self.invite_ending(books, rights, until.map(end_of).transpose()?)
+    }
+
+    pub(crate) fn invite_ending(
+        &self,
+        books: &BooksId,
+        rights: Rights,
+        end: Option<u64>,
+    ) -> Result<String, StoreError> {
         let kept = self.kept(books)?;
         if self.streams.relay(&kept.space)?.is_none() {
             return Err(refused("these books are not synchronised"));
@@ -211,13 +229,11 @@ impl Store {
         if self.rights(books)? != Rights::Manage {
             return Err(refused("only a device that may manage the books invites"));
         }
-        let invitation = self.streams.invite_with(&kept.space, rights != Rights::Manage, rights.permissions())?;
-        if let Some(until) = until {
-            let mut limited = self.list::<Limited>(LIMITED)?;
-            let id = invitation_id(&invitation).expect("just made").to_string();
-            limited.push(Limited { space: kept.space.clone(), invitation: id, until });
-            self.set_list(LIMITED, &limited)?;
-        }
+        let (new_person, permissions) = (rights != Rights::Manage, rights.permissions());
+        let invitation = match end {
+            Some(end) => self.streams.invite_until(&kept.space, new_person, permissions, end)?,
+            None => self.streams.invite_with(&kept.space, new_person, permissions)?,
+        };
         Ok(format!("{invitation}{BOOKS}{books}"))
     }
 
@@ -256,8 +272,8 @@ impl Store {
     }
 
     /// Synchronises books: sends what this device wrote, adds devices that asked with an invitation from here,
-    /// receives what others wrote with its originals, and removes devices whose time ran out by `today`.
-    pub fn sync(&mut self, books: &BooksId, today: Date) -> Result<Report, StoreError> {
+    /// receives what others wrote with its originals, and takes out devices whose time ran out.
+    pub fn sync(&mut self, books: &BooksId) -> Result<Report, StoreError> {
         let space = self.space_of(books)?.ok_or_else(|| refused(format!("no books {books} in the workspace")))?;
         if self.streams.relay(&space)?.is_none() {
             return Err(refused("these books are not synchronised"));
@@ -284,51 +300,22 @@ impl Store {
             return Err(refused("the space holds other books than the invitation said"));
         };
 
-        // Until when a device may read is written once it is known which device came with the invitation.
-        let mut limited = self.list::<Limited>(LIMITED)?;
-        let mut noted = false;
+        let roster = self.streams.roster(&space)?;
         for device in &done.added {
-            let roster = self.streams.roster(&space)?;
             report.added.push(roster.device(device).map(|device| name_of(&kept, device)).unwrap_or_default());
-            let Some(invitation) = self.streams.came_with(&space, device)?.map(|id| id.to_string()) else { continue };
-            if let Some(at) = limited.iter().position(|l| l.space == space && l.invitation == invitation) {
-                self.carry(&space, &Carried::AccessEnds { device: *device, until: limited[at].until })?;
-                limited.remove(at);
-                self.set_list(LIMITED, &limited)?;
-                noted = true;
-            }
-        }
-        if noted {
-            self.streams.sync(&space)?;
         }
         if !done.added.is_empty() {
             self.read_spaces()?;
         }
         if self.rights(books)? == Rights::Manage {
-            report.expired = self.remove_expired(books, today)?;
+            // The relay serves them nothing any more; now the keys change, too.
+            report.expired = self.streams.remove_ended(&space)?.len();
+            if report.expired > 0 {
+                self.streams.sync(&space)?;
+            }
         }
         self.fetch_originals(books)?;
         Ok(report)
-    }
-
-    /// Removes the devices whose last day is over; returns how many.
-    fn remove_expired(&mut self, books: &BooksId, today: Date) -> Result<usize, StoreError> {
-        let kept = self.kept(books)?;
-        let (space, ends) = (kept.space.clone(), kept.ends.clone());
-        let roster = self.streams.roster(&space)?;
-        let me = self.streams.device_id(&space)?;
-        let over: Vec<&DeviceKeyId> = ends
-            .iter()
-            .filter(|(device, until)| **until < today && **device != me && roster.device(device).is_some())
-            .map(|(device, _)| device)
-            .collect();
-        for device in &over {
-            self.remove(&space, device)?;
-        }
-        if !over.is_empty() {
-            self.streams.sync(&space)?;
-        }
-        Ok(over.len())
     }
 
     /// Removes a device; the only one of another person with that person.
@@ -396,7 +383,7 @@ impl Store {
             .map(|device| Member {
                 id: device.id.to_string(),
                 rights: Rights::of(device),
-                until: kept.ends.get(&device.id).copied(),
+                until: device.until.and_then(last_day),
                 name: name_of(kept, device),
                 device: device.proof.is_none().then(|| device.device.to_string()),
                 recovery: device.proof.is_some(),

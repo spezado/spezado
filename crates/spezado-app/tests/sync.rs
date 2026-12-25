@@ -259,14 +259,21 @@ fn books_are_shared_with_rights_and_members_removed() {
     bookkeeper.sync(&books).unwrap();
     assert_eq!(owner.sync(&books).unwrap().received, 1);
 
-    // An auditor for a time that has run out is removed at the next synchronisation of a device that manages.
+    // An auditor reads until a day, which everyone sees; a day that is over lets nobody in.
     let auditor_dir = Scratch::new("auditor");
     let mut auditor = device(&auditor_dir, "auditor");
-    let ended = Some("2026-01-31".parse().unwrap());
-    auditor.join(&owner.invite(&books, Rights::Read, ended).unwrap(), Some("Prüferin")).unwrap();
+    assert!(owner.invite(&books, Rights::Read, Some("2026-01-31".parse().unwrap())).is_err());
+    let last = Some("2099-03-31".parse().unwrap());
+    auditor.join(&owner.invite(&books, Rights::Read, last).unwrap(), Some("Prüferin")).unwrap();
     let report = owner.sync(&books).unwrap();
-    assert_eq!((report.added.len(), report.expired), (1, 1));
-    assert!(owner.sync_members(&books).unwrap().iter().all(|m| m.name != "Prüferin"));
+    assert_eq!((report.added.len(), report.expired), (1, 0));
+    auditor.sync(&books).unwrap();
+    for device in [&owner, &auditor] {
+        let members = device.sync_members(&books).unwrap();
+        assert_eq!(members.iter().filter(|m| m.until == last).count(), 1);
+        assert_eq!(members.iter().filter(|m| m.until.is_some()).count(), 1);
+    }
+    owner.remove_member(&books, "Prüferin").unwrap();
     assert!(auditor.sync(&books).is_err(), "removed");
 
     // A device removed before it ever synchronised learns it, too.

@@ -27,7 +27,7 @@ terminal, the web app, the command line and the API.
   per year, VAT periods). Which national chart an owner works with is part of its configuration (librotenado 0008).
 - `spezado-store` – on kernoid's spaces (`Streams` over its SQLite store): one database for all books of a workspace,
   encrypted with SQLCipher; each set of books a space with the books' stream (librotenado's events alone) and the space
-  stream (`Carried`: where the books and originals are, imported events, ends of access). `folder.rs` the files, the key
+  stream (`Carried`: where the books and originals are, imported events). `folder.rs` the files, the key
   and the way from 0.3, `sharing.rs` relay, invitations, rights; what is written is sent when synchronising
   (`Streams::sending_at_sync`).
   Tests make workspaces with `KeyPlace::Workspace` – never the key store of the machine – and use

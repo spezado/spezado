@@ -190,3 +190,27 @@ fn a_take_over_that_broke_off_begins_again() {
     let store = Store::open(&scratch.0, KeyPlace::Workspace).unwrap();
     assert_eq!(store.load(&books(1)).unwrap(), set);
 }
+
+/// Access for a time ends at the relay, whether or not a device that manages the books is there to end it.
+#[test]
+fn the_relay_ends_access_for_a_time() {
+    let (owner_dir, auditor_dir) = (Scratch::new("ends-owner"), Scratch::new("ends-auditor"));
+    let (mut owner, books) = (create(&owner_dir, "laptop"), books(7));
+    owner.found(&books).unwrap();
+    owner.share(&books, &spezado_test_relay::start(), None, None).unwrap();
+    let end = now_s() as u64 + 4;
+    let invitation = owner.invite_ending(&books, Rights::Read, Some(end)).unwrap();
+    let mut auditor = create(&auditor_dir, "auditor");
+    auditor.join(&invitation, Some("Auditor")).unwrap();
+    assert_eq!(owner.sync(&books).unwrap().added, ["Auditor"]);
+    auditor.sync(&books).unwrap();
+    while now_s() as u64 <= end {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let refused = auditor.sync(&books).unwrap_err().to_string();
+    assert!(refused.contains("ended"), "{refused}");
+    // The next synchronisation of a device that manages them takes it out, so that the keys change.
+    assert_eq!(owner.sync(&books).unwrap().expired, 1);
+    assert_eq!(owner.members(&books).unwrap().iter().filter(|member| !member.recovery).count(), 1);
+    assert_eq!(owner.sync(&books).unwrap().expired, 0);
+}
