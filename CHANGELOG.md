@@ -23,6 +23,7 @@
   any other –, see the books somebody let them into, to read, write or manage them, and the journal names who recorded
   what ([A server for several people](docs/server.md)). `spezado people` on the command line; API: `/session`,
   `/books/{books}/people`, `rights` of books, `by` in the journal.
+- Security updates and dependencies at least two weeks old: tao 0.37.2 (RUSTSEC-2026-0717).
 - The web app shows several sets of books: a choice at the top, and new ones beside those there are.
 - Serving, TLS, tokens, QR codes and ZIP files are kernoid's, too: `serve --listen` speaks HTTP/2, bounds what one address
   may ask, and a new certificate holds for 20 years; paired devices and certificates made before stay valid.
