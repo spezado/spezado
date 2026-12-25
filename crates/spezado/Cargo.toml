@@ -37,7 +37,7 @@ spezado-app.workspace = true
 spezado-core.workspace = true
 
 spezado-tui.workspace = true
-tao = { version = "=0.37.1", optional = true }
+tao = { version = "=0.37.2", optional = true }
 tokio = { version = "=1.54.1", features = ["macros", "signal", "sync"] }
 tray-icon = { version = "=0.26.1", optional = true }
 
