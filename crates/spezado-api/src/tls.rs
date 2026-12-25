@@ -5,14 +5,20 @@
 
 use std::sync::Arc;
 
+use kernoid_base::Sha256Hash;
+use kernoid_codec::{hex, time::Time};
+use kernoid_config::serve::https;
+use kernoid_crypt::pki::issue::{Algorithm, KeyPair, Params};
 use rustls::{
     ServerConfig,
     pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
 };
-use sha2::{Digest, Sha256};
 use spezado_app::Workspace;
 
 use crate::ServeError;
+
+/// How long the certificate holds: apps know it by its fingerprint, so a new one would unpair them all.
+const VALID: i64 = 20 * 365 * 24 * 60 * 60;
 
 /// Where the certificate and its key are kept, in hexadecimal DER, and for which host name.
 const CERTIFICATE: &str = "tls-certificate";
@@ -29,9 +35,12 @@ pub fn configuration(workspace: &Workspace, host: &str) -> Result<(Arc<ServerCon
             (hex::decode(certificate).map_err(|e| other(&e))?, hex::decode(key).map_err(|e| other(&e))?)
         }
         _ => {
-            let names = vec![host.to_owned(), "localhost".to_owned()];
-            let made = rcgen::generate_simple_self_signed(names).map_err(|e| other(&e))?;
-            let (certificate, key) = (made.cert.der().to_vec(), made.signing_key.serialize_der());
+            let key = KeyPair::generate(Algorithm::EcdsaP256).map_err(|e| other(&e))?;
+            let mut params = Params::new([host, "localhost"]);
+            params.tls_server = true;
+            params.not_after = Time::from_unix(params.not_before.unix() + VALID);
+            let made = params.self_signed(&key).map_err(|e| other(&e))?;
+            let (certificate, key) = (made.der().to_vec(), key.pkcs8_der().to_vec());
             let keep = |k, v: &[u8]| workspace.set_workspace_setting(k, &hex::encode(v)).map_err(|e| other(&e));
             keep(CERTIFICATE, &certificate)?;
             keep(KEY, &key)?;
@@ -39,13 +48,8 @@ pub fn configuration(workspace: &Workspace, host: &str) -> Result<(Arc<ServerCon
             (certificate, key)
         }
     };
-    let fingerprint = format!("sha256:{}", hex::encode(Sha256::digest(&certificate)));
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let config = ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
-        .map_err(|e| other(&e))?
-        .with_no_client_auth()
-        .with_single_cert(vec![CertificateDer::from(certificate)], PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key)))
-        .map_err(|e| other(&e))?;
-    Ok((Arc::new(config), fingerprint))
+    let fingerprint = Sha256Hash::of(&certificate).to_string();
+    let (chain, key) = (vec![CertificateDer::from(certificate)], PrivatePkcs8KeyDer::from(key));
+    let config = https(|builder| builder.with_single_cert(chain, PrivateKeyDer::Pkcs8(key))).map_err(|e| other(&e))?;
+    Ok((config, fingerprint))
 }

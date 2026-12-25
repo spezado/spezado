@@ -69,7 +69,7 @@ pub fn run(
             async {
                 tokio::select! {
                     _ = stopped => {}
-                    _ = terminated() => {}
+                    _ = spezado_api::shutdown_signal() => {}
                 }
             },
         );
@@ -168,29 +168,6 @@ pub fn run(
             _ => {}
         }
     })
-}
-
-/// Completes when the process is asked to end: Ctrl-C, and SIGTERM on Unix – as at logout.
-async fn terminated() {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal};
-        match signal(SignalKind::terminate()) {
-            Ok(mut term) => {
-                tokio::select! {
-                    _ = term.recv() => {}
-                    _ = tokio::signal::ctrl_c() => {}
-                }
-            }
-            Err(_) => {
-                let _ = tokio::signal::ctrl_c().await;
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-    }
 }
 
 /// The icon: on macOS the mark in black, a template the menu bar colours itself; elsewhere the small icon in colour.

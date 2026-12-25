@@ -6,6 +6,7 @@ use std::{collections::BTreeMap, io::Write, path::PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
+use kernoid_codec::qr::QrCode;
 use librotenado::{
     AccountId, Booking, BooksId, ChartTranslation, Configuration, Currency, Date, DeviceId, Names, Organisation,
     PartyId, Person, Posting,
@@ -663,21 +664,13 @@ fn main() -> Result<()> {
                     println!("Pair a device with the code {} – or open {}", serving.code, serving.link);
                     if let Some(fingerprint) = &serving.fingerprint {
                         println!("The certificate's fingerprint is {fingerprint}; apps check it, browsers ask once.");
-                        if let Ok(code) = qrcode::QrCode::new(serving.link.as_bytes()) {
-                            use qrcode::render::unicode::Dense1x2;
-                            let image = code
-                                .render::<Dense1x2>()
-                                .dark_color(Dense1x2::Light)
-                                .light_color(Dense1x2::Dark)
-                                .build();
-                            println!("{image}");
+                        if let Ok(code) = QrCode::encode(serving.link.as_bytes()) {
+                            println!("{}", qr_text(&code));
                         }
                     }
                     println!("The code is valid for 15 minutes. Stop with Ctrl-C.");
                 },
-                async {
-                    let _ = tokio::signal::ctrl_c().await;
-                },
+                spezado_api::shutdown_signal(),
             )?;
             Ok(())
         }
@@ -1182,6 +1175,30 @@ fn sync(workspace: &mut Workspace, books: Option<BooksId>, action: Option<SyncAc
         }
     }
     Ok(())
+}
+
+/// A QR code for a terminal, two rows of modules per line. Light modules are drawn, so that it reads on a dark ground –
+/// most scanners read it inverted on a light one, too.
+fn qr_text(code: &QrCode) -> String {
+    const QUIET: usize = 2;
+    let side = code.size() + 2 * QUIET;
+    let light = |x: usize, y: usize| {
+        let inside = (QUIET..side - QUIET).contains(&x) && (QUIET..side - QUIET).contains(&y);
+        !(inside && code.dark(x - QUIET, y - QUIET))
+    };
+    let mut text = String::new();
+    for y in (0..side).step_by(2) {
+        for x in 0..side {
+            text.push(match (light(x, y), y + 1 < side && light(x, y + 1)) {
+                (true, true) => '█',
+                (true, false) => '▀',
+                (false, true) => '▄',
+                (false, false) => ' ',
+            });
+        }
+        text.push('\n');
+    }
+    text
 }
 
 fn choose_books(workspace: &Workspace, books: Option<BooksId>) -> Result<BooksId> {
