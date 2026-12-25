@@ -5,10 +5,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use librotenado::Money;
-use librotenado::{BooksId, Person};
+use librotenado::{BooksId, InvoiceSide, Money, Person};
 use spezado_app::{
-    Customer, InvoiceFormat, InvoiceProfile, KeyPlace, NewInvoice, NewLine, Party, Rights, Workspace, new_id,
+    Customer, InvoiceFormat, InvoiceProfile, KeyPlace, NewInvoice, NewLine, Party, Rights, Workspace, new_id, today,
 };
 
 const OCTOBER: &[u8] = include_bytes!("data/statement-001.08.xml");
@@ -164,6 +163,57 @@ fn own_devices_share_books_through_a_relay() {
     tablet.recover(&relay, &space, &code, Some("Tablet")).unwrap();
     assert_eq!(events(&tablet, &books), events(&laptop, &books));
     assert_eq!(tablet.review(&books).unwrap(), laptop.review(&books).unwrap(), "{:?}", laptop.review(&books).unwrap());
+}
+
+/// A person's books, set up on a device.
+fn ada(device: &mut Workspace) -> (BooksId, librotenado::PartyId) {
+    let ada: librotenado::PartyId = new_id();
+    let configuration = serde_json::from_value(serde_json::json!({
+        "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",
+        "accounting": "de-cash-basis", "vat": {"scheme": "de-regular", "basis": "cash", "period": "quarter"},
+    }))
+    .unwrap();
+    let person = Person {
+        id: ada.clone(),
+        name: "Ada".into(),
+        tax_ids: vec![],
+        roles: vec![],
+        contact: None,
+        bank_accounts: vec![],
+    };
+    (device.set_up(Party::Person(person), configuration).unwrap(), ada)
+}
+
+#[test]
+fn receipts_come_along_and_are_found_on_the_other_device() {
+    const PHOTO: &[u8] = include_bytes!("../../spezado-receipts/tests/data/receipt.jpg");
+    let (laptop_dir, phone_dir) = (Scratch::new("receipts-laptop"), Scratch::new("receipts-phone"));
+    let relay = spezado_test_relay::start();
+    let mut laptop = device(&laptop_dir, "laptop");
+    let (books, ada) = ada(&mut laptop);
+    let bank = laptop.standard_accounts(&books, &ada, today()).unwrap().bank;
+    let read = laptop.read_document(&books, &ada, PHOTO, Some("bon.jpg"), InvoiceSide::Purchase, &bank).unwrap();
+    let document = read.document.id.clone();
+    let stationery = laptop.national_chart(&books, &ada, today()).unwrap().unwrap().accounts["4930"].clone();
+    let reading = read.reading.expect("read");
+    let booking =
+        laptop.receipt_booking(&books, &ada, &read.document, &reading, &bank, Some(stationery.clone())).unwrap();
+    laptop.record_document(&books, read.document, booking).unwrap();
+
+    // One invitation, that of the books.
+    laptop.start_sync(&books, &relay, None, None).unwrap();
+    let mut phone = device(&phone_dir, "phone");
+    phone.join(&laptop.invite(&books, Rights::Write, None).unwrap(), Some("Phone")).unwrap();
+    laptop.sync(&books).unwrap();
+    phone.sync(&books).unwrap();
+    assert!(phone.find_documents(&books, "laugenbrezel").unwrap().is_empty(), "not read here yet");
+    assert!(phone.read_receipts(std::time::Duration::from_secs(60)).unwrap());
+    assert_eq!(phone.find_documents(&books, "laugenbrezel").unwrap().into_iter().collect::<Vec<_>>(), [document]);
+
+    // The next receipt of the same shop is proposed on the account a person booked the last one on.
+    let other = phone.read_document(&books, &ada, PHOTO, None, InvoiceSide::Purchase, &bank).unwrap();
+    let proposal = other.proposal.expect("proposed");
+    assert_eq!((proposal.postings.len(), &proposal.postings[0].account), (5, &stationery));
 }
 
 #[test]

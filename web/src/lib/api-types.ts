@@ -367,7 +367,8 @@ export interface paths {
         get: operations["documents"];
         put?: never;
         /**
-         * Reads a file – an e-invoice (XRechnung, ZUGFeRD), a PDF, a photo – as a document, with a proposal for an e-invoice.
+         * Reads a file – an e-invoice (XRechnung, ZUGFeRD), a PDF, a photo – as a document, with a booking proposal: for an
+         *     e-invoice from its data, else from its text, read by OCR if need be – to be checked.
          *     Nothing is recorded until it is named in `documents/pending/{pending}` within the hour.
          */
         post: operations["read_document"];
@@ -1333,6 +1334,8 @@ export interface components {
             format?: string | null;
             /** @description Its identity. */
             id: string;
+            /** @description The last day the law wants it kept, at least, `YYYY-MM-DD`. */
+            keep_until?: string | null;
             /** @description `invoice`, `credit_note`, `receipt`, `bank_statement` … */
             kind: string;
             /** @description The media type of its original. */
@@ -1901,7 +1904,7 @@ export interface components {
             /** @description Turnover and wages of the year, for the cap of donations; none if not stated. */
             turnover_and_wages?: string | null;
         };
-        /** @description A file read as a document: waiting to be recorded, with a proposal if it is an e-invoice. */
+        /** @description A file read as a document: waiting to be recorded, with a booking proposal if one could be made. */
         ReadDocument: {
             /** @description The contacts the other party of an e-invoice may be, the most certain first; the first is named already. */
             contacts: components["schemas"]["ContactSuggestion"][];
@@ -1913,9 +1916,23 @@ export interface components {
             /** @description What to name when recording it, within the hour. */
             pending: string;
             proposal?: components["schemas"]["BookingView"] | null;
+            reading?: components["schemas"]["Reading"] | null;
+        };
+        /** @description What was read from the text of a receipt. */
+        Reading: {
+            /** @description Who wrote it. */
+            issuer?: string | null;
+            total?: components["schemas"]["Amount"] | null;
+            /** @description Whether it shows how the total divides by rates of VAT; if not, the proposal is without VAT. */
+            vat_read: boolean;
         };
         /** @description Recording a document read: alone, or with its proposal – dated and worded as given. */
         Record: {
+            /**
+             * @description For a receipt read from its text: the account of expense to book on instead of the one proposed, by number or
+             *     identity.
+             */
+            account?: string | null;
             /** @description Whether to book the proposal with it. */
             book: boolean;
             /**
@@ -2929,7 +2946,13 @@ export interface operations {
     };
     documents: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only those holding these words – in the text of a receipt, the number, the file name or the other party's name.
+                 *     `"two words"` as a phrase, `-word` without it, `one OR other`.
+                 */
+                search?: string | null;
+            };
             header?: never;
             path: {
                 books: string;

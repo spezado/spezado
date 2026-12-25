@@ -95,6 +95,8 @@ pub enum Purpose {
     Reverse(EventHash),
     /// Reading a document from a file.
     ReadDocument,
+    /// Finding documents by their words.
+    Search,
     /// Closing a period.
     Close,
     Reopen,
@@ -158,6 +160,8 @@ pub struct Proposal {
     pub form: Form,
     /// The other party of an e-invoice read as a new contact, kept when chosen; and whether it is the seller.
     pub new_contact: Option<(spezado_app::ContactCard, bool)>,
+    /// What was read from a receipt, and the account it was paid from: the account of expense can be changed.
+    pub receipt: Option<(spezado_app::ReceiptReading, AccountId)>,
 }
 
 /// What is on the screen besides the tab.
@@ -199,6 +203,9 @@ pub struct View {
     pub journal: Vec<JournalEntry>,
     /// The documents.
     pub documents: Vec<(EventHash, Document)>,
+    /// The words documents are searched for, and those of `documents` that hold them – all, without words.
+    pub search: String,
+    pub listed: Vec<Document>,
     /// The customers and suppliers of the owner.
     pub contacts: Vec<spezado_app::ContactCard>,
     /// The employments of the owner, and the payslips of the year with the name of the employee.
@@ -332,6 +339,7 @@ impl<'w> App<'w> {
         self.view.closed = events.closed_until(&owner);
         self.view.relay = self.workspace.sync_relay(&books).ok().flatten();
         self.view.documents = self.workspace.documents(&books).unwrap_or_default();
+        self.view.listed = self.listed(&books);
         self.view.contacts = self.workspace.contacts(&books, &owner).unwrap_or_default();
         let names: BTreeMap<PartyId, String> =
             set.events().parties().1.iter().map(|(id, p)| ((*id).clone(), p.name.clone())).collect();
@@ -462,7 +470,7 @@ impl App<'_> {
         match self.tab {
             Tab::Journal => self.view.journal.len(),
             Tab::Bank => self.view.open_entries.len(),
-            Tab::Documents => self.view.documents.len(),
+            Tab::Documents => self.view.listed.len(),
             Tab::Accounts => self.view.balances.len(),
             Tab::Reports => self.view.reports.len() + self.view.filings.len(),
             Tab::Review => self.view.issues.len(),
@@ -532,6 +540,10 @@ impl App<'_> {
                     );
                     self.mode = Mode::Form(Purpose::Reverse(entry.event), form);
                 }
+            }
+            KeyCode::Char('/') if self.tab == Tab::Documents => {
+                let field = Field::text(Text::Words, self.view.search.clone());
+                self.mode = Mode::Form(Purpose::Search, Form::new(Text::SearchDocuments, vec![field]));
             }
             KeyCode::Char('p') if self.tab == Tab::Documents => {
                 self.mode = Mode::Form(Purpose::Profile, self.profile_form());
@@ -777,6 +789,7 @@ impl App<'_> {
                             source,
                             form,
                             new_contact: None,
+                            receipt: None,
                         }));
                     }
                     None => {
@@ -1017,6 +1030,24 @@ impl App<'_> {
                         return;
                     };
                     let mut booking = proposal.booking.clone();
+                    if let (Some((reading, payment)), Some(document)) = (&proposal.receipt, &proposal.document) {
+                        let account = self.account(&proposal.form.field(Text::Account).value);
+                        let owner = self.owner.clone().ok_or_else(|| "no owner".to_owned());
+                        let rebooked = account.and_then(|account| {
+                            self.workspace
+                                .receipt_booking(&books, &owner?, document, reading, payment, Some(account))
+                                .map_err(|e| e.to_string())
+                        });
+                        match rebooked {
+                            Ok(Some(rebooked)) => booking = rebooked,
+                            Ok(None) => {}
+                            Err(error) => {
+                                self.fail(error);
+                                self.mode = Mode::Proposal(Box::new(proposal));
+                                return;
+                            }
+                        }
+                    }
                     booking.date = date;
                     booking.text = proposal.form.field(Text::Text_).value.clone();
                     let document = match self.with_contact(&books, &proposal) {
@@ -1048,6 +1079,16 @@ impl App<'_> {
                 _ => self.mode = Mode::Proposal(Box::new(proposal)),
             },
         }
+    }
+
+    /// The documents shown: those that hold the words searched for, or all.
+    fn listed(&self, books: &BooksId) -> Vec<Document> {
+        let found = match self.view.search.as_str() {
+            "" => None,
+            words => self.workspace.find_documents(books, words).ok(),
+        };
+        let documents = self.view.documents.iter().map(|(_, document)| document);
+        documents.filter(|d| found.as_ref().is_none_or(|found| found.contains(&d.id))).cloned().collect()
     }
 
     /// The document of a proposal with the contact chosen for its other party – a new one kept first.
@@ -1295,6 +1336,21 @@ impl App<'_> {
                 Ok(())
             }
             Purpose::ReadDocument => self.submit_read(form),
+            Purpose::Search => {
+                self.view.search = form.field(Text::Words).value.trim().to_owned();
+                // What came from another device may not be read yet: some of it now, the rest with the next search.
+                if !self.view.search.is_empty() {
+                    let all =
+                        self.workspace.read_receipts(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
+                    if !all {
+                        self.say(self.t(Text::StillReading));
+                    }
+                }
+                let books = self.books.clone().ok_or("no books")?;
+                self.view.listed = self.listed(&books);
+                self.selected[Tab::Documents.index()] = 0;
+                Ok(())
+            }
             Purpose::Submit(filing) => {
                 let books = self.books.clone().ok_or("no books")?;
                 let test = form.field(Text::Submission).get() == "test";
@@ -1578,7 +1634,7 @@ impl App<'_> {
         let name = path.file_name().and_then(|n| n.to_str());
         let side = if form.field(Text::Direction).get() == "sale" { InvoiceSide::Sale } else { InvoiceSide::Purchase };
         let payment = self.payment(form)?;
-        let ReadDocument { document, proposal, not_an_invoice, contacts, new_contact } =
+        let ReadDocument { document, proposal, reading, not_an_invoice, contacts, new_contact } =
             self.workspace.read_document(&books, &owner, &bytes, name, side, &payment).map_err(|e| e.to_string())?;
         if let Some(reason) = not_an_invoice {
             self.say(format!("{}: {reason}", self.t(Text::NotAnInvoice)));
@@ -1586,9 +1642,17 @@ impl App<'_> {
         match proposal {
             Some(booking) => {
                 let mut fields = vec![
-                    Field::text(Text::Date, self.lang.date(today())),
+                    // A receipt was paid the day it was written; when an invoice was, a person says.
+                    Field::text(Text::Date, self.lang.date(if reading.is_some() { document.date } else { today() })),
                     Field::text(Text::Text_, booking.text.clone()),
                 ];
+                if reading.is_some() {
+                    let account = booking.postings.first().map(|p| &p.account);
+                    let number = self.view.accounts.iter().find(|a| Some(&a.id) == account);
+                    let number = number.map(|a| a.number.clone().unwrap_or_else(|| a.id.to_string()));
+                    fields.push(Field::account(Text::Account, number.unwrap_or_default()));
+                    self.say(self.t(Text::CheckReading));
+                }
                 // The contact of the other party: the suggestions, the most certain first, a new one, or none.
                 if let Some(card) = &new_contact {
                     let mut options: Vec<(String, String)> = contacts
@@ -1607,6 +1671,7 @@ impl App<'_> {
                     source: None,
                     form,
                     new_contact,
+                    receipt: reading.map(|reading| (reading, payment)),
                 }));
             }
             None => {

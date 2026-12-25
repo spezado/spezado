@@ -25,6 +25,7 @@ serde_json = "=1.0.157"
 spezado-core.workspace = true
 spezado-law.workspace = true
 spezado-law-de.workspace = true
+spezado-receipts.workspace = true
 spezado-store.workspace = true
 thiserror = "=2.0.21"
 

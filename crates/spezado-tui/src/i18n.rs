@@ -200,6 +200,7 @@ texts! {
     NewLines => "New booking in lines", "Neue Buchung in Zeilen";
     LinesHelp => "Lines: account=amount[@code], separated by spaces", "Zeilen: Konto=Betrag[@Schlüssel], getrennt durch Leerzeichen";
     BookedBefore => "booked before:", "schon gebucht:";
+    KeySearch => "/ find", "/ suchen";
     KeyInvoice => "r write invoice", "r Rechnung schreiben";
     KeyCustomer => "k new customer", "k neuer Kunde";
     KeyProfile => "p seller", "p Absender";
@@ -260,6 +261,10 @@ texts! {
     Purchase => "Purchase", "Eingangsrechnung";
     Sale => "Sale", "Ausgangsrechnung";
     Proposal => "Booking proposal", "Buchungsvorschlag";
+    CheckReading => "Read from the text – please check amounts, VAT and account", "Aus dem Text gelesen – bitte Beträge, USt und Konto prüfen";
+    SearchDocuments => "Find documents", "Belege suchen";
+    Words => "Words", "Wörter";
+    StillReading => "Some receipts are not read yet – search again for them", "Einige Belege sind noch nicht gelesen – dafür noch einmal suchen";
     NoProposal => "No booking proposal – please book by hand", "Kein Buchungsvorschlag – bitte von Hand buchen";
     NotAnInvoice => "Not a readable e-invoice", "Keine lesbare E-Rechnung";
     Filed => "Filed", "Abgelegt";

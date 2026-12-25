@@ -1163,6 +1163,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Only those holding these words – in the text of a receipt, the number, the file name or the other party's name.\n`\"two words\"` as a phrase, `-word` without it, `one OR other`.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -1184,7 +1196,7 @@
         "tags": [
           "crate::records"
         ],
-        "summary": "Reads a file – an e-invoice (XRechnung, ZUGFeRD), a PDF, a photo – as a document, with a proposal for an e-invoice.\nNothing is recorded until it is named in `documents/pending/{pending}` within the hour.",
+        "summary": "Reads a file – an e-invoice (XRechnung, ZUGFeRD), a PDF, a photo – as a document, with a booking proposal: for an\ne-invoice from its data, else from its text, read by OCR if need be – to be checked.\nNothing is recorded until it is named in `documents/pending/{pending}` within the hour.",
         "operationId": "read_document",
         "parameters": [
           {
@@ -4200,6 +4212,13 @@
             "type": "string",
             "description": "Its identity."
           },
+          "keep_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last day the law wants it kept, at least, `YYYY-MM-DD`."
+          },
           "kind": {
             "type": "string",
             "description": "`invoice`, `credit_note`, `receipt`, `bank_statement` …"
@@ -5763,7 +5782,7 @@
       },
       "ReadDocument": {
         "type": "object",
-        "description": "A file read as a document: waiting to be recorded, with a proposal if it is an e-invoice.",
+        "description": "A file read as a document: waiting to be recorded, with a booking proposal if one could be made.",
         "required": [
           "pending",
           "document",
@@ -5807,12 +5826,54 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/BookingView",
-                "description": "The booking proposed from an e-invoice."
+                "description": "The booking proposed."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "reading": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Reading",
+                "description": "What the text of a photo or a PDF without an e-invoice said; then the proposal rests on it and is to be checked."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Reading": {
+        "type": "object",
+        "description": "What was read from the text of a receipt.",
+        "required": [
+          "vat_read"
+        ],
+        "properties": {
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who wrote it."
+          },
+          "total": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Amount",
+                "description": "The total."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vat_read": {
+            "type": "boolean",
+            "description": "Whether it shows how the total divides by rates of VAT; if not, the proposal is without VAT."
           }
         }
       },
@@ -5823,6 +5884,13 @@
           "book"
         ],
         "properties": {
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a receipt read from its text: the account of expense to book on instead of the one proposed, by number or\nidentity."
+          },
           "book": {
             "type": "boolean",
             "description": "Whether to book the proposal with it."

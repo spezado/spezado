@@ -27,8 +27,20 @@ use crate::{Api, ApiError, dto};
 const WAITING: Duration = Duration::from_secs(60 * 60);
 
 /// Documents read and not recorded yet, by the identity handed out.
-pub type Pending =
-    BTreeMap<String, (BooksId, Document, Option<Booking>, Instant, Option<(spezado_app::ContactCard, bool)>)>;
+pub type Pending = BTreeMap<String, Waiting>;
+
+/// A document read and not recorded yet.
+#[derive(Debug)]
+pub struct Waiting {
+    books: BooksId,
+    document: Document,
+    proposal: Option<Booking>,
+    since: Instant,
+    /// The other party as a new contact, and whether it is the seller.
+    new_contact: Option<(spezado_app::ContactCard, bool)>,
+    /// What was read from a receipt, and the account it was paid from.
+    receipt: Option<(spezado_app::ReceiptReading, AccountId)>,
+}
 
 /// The routes of documents, the bank and the data transfer.
 pub fn routes() -> Router<Api> {
@@ -110,15 +122,25 @@ fn document_view(document: &Document, booked: bool, owners: &[&librotenado::Part
         booked,
         party_name: other.map(|party| party.name.clone()),
         contact: other.and_then(|party| party.party.as_ref()).map(ToString::to_string),
+        keep_until: None,
     }
 }
 
+/// Which documents are listed.
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct DocumentsQuery {
+    /// Only those holding these words – in the text of a receipt, the number, the file name or the other party's name.
+    /// `"two words"` as a phrase, `-word` without it, `one OR other`.
+    search: Option<String>,
+}
+
 /// The documents recorded, newest first.
-#[utoipa::path(get, path = "/api/v1/books/{books}/documents", params(("books" = String, Path)),
+#[utoipa::path(get, path = "/api/v1/books/{books}/documents", params(("books" = String, Path), DocumentsQuery),
     responses((status = 200, body = Vec<dto::DocumentView>)))]
 async fn documents(
     State(api): State<Api>,
     Path(books): Path<String>,
+    Query(query): Query<DocumentsQuery>,
 ) -> Result<Json<Vec<dto::DocumentView>>, ApiError> {
     api.run(move |workspace| {
         let books = books_id(&books)?;
@@ -135,7 +157,21 @@ async fn documents(
         let mut list: Vec<dto::DocumentView> = {
             let events = workspace.get(&books)?.events();
             let owners = events.owners();
-            workspace.documents(&books)?.iter().map(|(_, d)| document_view(d, based.contains(&d.id), &owners)).collect()
+            let found = match query.search.as_deref().map(str::trim).filter(|words| !words.is_empty()) {
+                Some(words) => Some(workspace.find_documents(&books, words)?),
+                None => None,
+            };
+            workspace
+                .documents(&books)?
+                .iter()
+                .filter(|(_, d)| found.as_ref().is_none_or(|found| found.contains(&d.id)))
+                .map(|(_, d)| {
+                    let mut view = document_view(d, based.contains(&d.id), &owners);
+                    let until = owners.first().and_then(|o| workspace.keep_until(&books, o, d.kind, d.date));
+                    view.keep_until = until.map(|day| day.to_string());
+                    view
+                })
+                .collect()
         };
         list.reverse();
         Ok(Json(list))
@@ -154,7 +190,8 @@ pub struct ReadQuery {
     payment: Option<String>,
 }
 
-/// Reads a file – an e-invoice (XRechnung, ZUGFeRD), a PDF, a photo – as a document, with a proposal for an e-invoice.
+/// Reads a file – an e-invoice (XRechnung, ZUGFeRD), a PDF, a photo – as a document, with a booking proposal: for an
+/// e-invoice from its data, else from its text, read by OCR if need be – to be checked.
 /// Nothing is recorded until it is named in `documents/pending/{pending}` within the hour.
 #[utoipa::path(post, path = "/api/v1/books/{books}/documents", params(("books" = String, Path), ReadQuery),
     request_body(content = Vec<u8>, content_type = "application/octet-stream"),
@@ -179,6 +216,14 @@ async fn read_document(
             pending: id.clone(),
             document: document_view(&read.document, false, &[&owner]),
             proposal: read.proposal.as_ref().map(|b| booking_view(b, &names)),
+            reading: read.reading.as_ref().map(|r| dto::Reading {
+                issuer: r.issuer.clone(),
+                total: r.total.as_ref().map(|(cents, currency)| dto::Amount {
+                    value: format!("{}.{:02}", cents / 100, cents % 100),
+                    currency: currency.clone(),
+                }),
+                vat_read: !r.vat.is_empty(),
+            }),
             not_an_invoice: read.not_an_invoice,
             contacts: read
                 .contacts
@@ -199,8 +244,10 @@ async fn read_document(
         };
         let new_contact = read.new_contact.map(|card| (card, side == InvoiceSide::Purchase));
         let mut waiting = pending.lock().expect("the documents waiting");
-        waiting.retain(|_, entry| entry.3.elapsed() < WAITING);
-        waiting.insert(id, (books, read.document, read.proposal, Instant::now(), new_contact));
+        waiting.retain(|_, entry| entry.since.elapsed() < WAITING);
+        let receipt = read.reading.map(|reading| (reading, payment));
+        let (document, proposal) = (read.document, read.proposal);
+        waiting.insert(id, Waiting { books, document, proposal, since: Instant::now(), new_contact, receipt });
         Ok(Json(result))
     })
     .await
@@ -220,12 +267,17 @@ async fn record(
     let written = api
         .run(move |workspace| {
             let books = books_id(&books)?;
-            let (of, mut document, proposal, _, new_contact) =
+            let Waiting { books: of, mut document, mut proposal, new_contact, receipt, .. } =
                 waiting.lock().expect("the documents waiting").remove(&pending).ok_or_else(|| {
                     ApiError(axum::http::StatusCode::NOT_FOUND, "no document waits under this name".into())
                 })?;
             if of != books {
                 return Err(ApiError::bad("the document was read for other books"));
+            }
+            if let (Some(account), Some((reading, payment))) = (request.account.as_deref(), &receipt) {
+                let owner = owner(workspace, &books)?;
+                let account = crate::routes::account(workspace, &books, &owner, account)?;
+                proposal = workspace.receipt_booking(&books, &owner, &document, reading, payment, Some(account))?;
             }
             let booking = match (request.book, proposal) {
                 (true, Some(mut booking)) => {
@@ -544,4 +596,23 @@ async fn gobd(
             .into_response())
     })
     .await
+}
+
+/// Reads receipts that came without being read here – from another device, by an import – in the background, so that
+/// their words are found. The workspace is held only between two of them.
+pub(crate) async fn read_receipts(api: Api) {
+    let mut ticks = tokio::time::interval(Duration::from_secs(60));
+    loop {
+        ticks.tick().await;
+        while let Ok(Some((job, reader))) = api.run(|workspace| Ok(workspace.next_receipt()?)).await {
+            let read = tokio::task::spawn_blocking(move || {
+                let result = reader.read(&job);
+                (job, result)
+            });
+            let Ok((job, result)) = read.await else { break };
+            if api.run(move |workspace| Ok(workspace.receipt_read(job, result)?)).await.is_err() {
+                break;
+            }
+        }
+    }
 }

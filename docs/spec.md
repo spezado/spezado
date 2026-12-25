@@ -187,6 +187,17 @@ pairing by the address `spezado serve` shows, setting up books, overview, journa
 their ledger, reports with a CSV download, the review list and closing – German and English, light and dark, live when
 the books change. Next: the Flutter apps (M4) – they need the API from other devices, with TLS.
 
+Receipts – photos and PDFs without an e-invoice – go through the archive of the workspace, `receipts/`, which is
+[aktujo](https://aktujo.dev)'s, encrypted with a key kept in the workspace's own database: a space for each set of books, the
+kinds *invoice* and *receipt* of aktujo's catalogue. aktujo reads (text layer, else OCR on the device), recognises
+issuer, number, date and total, searches, and locks what is in the books. What the amounts mean for VAT is spezado's: the
+total is divided by the rates a receipt gives amounts for only if they add up to it, or it names one rate alone; else
+the proposal is without VAT and says so. Nothing is booked unseen. The books carry each original themselves, so one
+invitation gives the books and their receipts, and each device fills its archive from them – an original is on the disk
+twice, once for each. What is read and not recorded leaves the archive after a week. A document is kept eight years
+from the end of its year if a booking rests on it, other documents six (§ 147 Abs. 3 and 4 AO) – shown as the least, since
+the time does not end while the tax may still be assessed.
+
 Milestone 2: the tab Bank – statements read from files in camt.053, MT940 or a bank's CSV, a bank account opened for
 each IBAN, statements read twice and entries two statements show left out; each entry booked from its gross amount
 with an account and a tax code, or by a proposal: the unbooked invoice it pays, or the account of the same party's
@@ -198,7 +209,7 @@ Milestone 1: the terminal interface (`spezado tui`), in German and English, by k
 freelancer's books (cash basis or double entry, standard or small-business VAT, SKR 03 or 04), booking from a gross amount and a tax code or
 in lines, reversing, reading e-invoices (XRechnung, ZUGFeRD) into booking proposals and filing other documents,
 balances and ledgers, the advance VAT returns with their deadlines and the Anlage EÜR, the review list, closing
-periods and the data transfer of the GoBD (Z3). **OPEN:** reading the text layer and photos of documents.
+periods and the data transfer of the GoBD (Z3).
 
 Milestone 0: `spezado init`, `set-up`, `book`, `reverse`, `journal`, `balance`, `report`, `close`, `check`,
 `export` and `import` on a workspace. German reports as librotenado publishes them: the VAT return of 2026, the

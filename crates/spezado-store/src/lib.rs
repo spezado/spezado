@@ -140,6 +140,7 @@ pub struct Store {
     device: DeviceId,
     key: KeyPlace,
     moved: Option<PathBuf>,
+    directory: PathBuf,
 }
 
 impl std::fmt::Debug for Store {
@@ -188,8 +189,15 @@ impl Store {
         let gate = Arc::new(Gate::new());
         let blobs = Arc::new(FolderBlobs::open(&directory.join(ORIGINALS))?);
         let streams = Streams::with_transport(DOMAIN, info.device.clone(), database, gate.clone()).with_blobs(blobs);
-        let mut store =
-            Store { streams, gate, books: BTreeMap::new(), device: info.device, key: info.key_in, moved: None };
+        let mut store = Store {
+            streams,
+            gate,
+            books: BTreeMap::new(),
+            device: info.device,
+            key: info.key_in,
+            moved: None,
+            directory: directory.to_path_buf(),
+        };
         store.read_spaces()?;
         Ok(store)
     }
@@ -203,6 +211,11 @@ impl Store {
     /// This device: the author of the events it writes.
     pub fn device(&self) -> &DeviceId {
         &self.device
+    }
+
+    /// The folder of the workspace.
+    pub fn directory(&self) -> &Path {
+        &self.directory
     }
 
     /// Where the key of the workspace is.

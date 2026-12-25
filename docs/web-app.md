@@ -57,7 +57,7 @@ the token it receives; another browser needs a code of its own.
 | Overview | bank and cash, income, expenses and result of the year, the next advance VAT return and when it is due; the state and the permanent extension that move deadlines, changed from a date on; synchronisation – starting it, the devices, inviting one, synchronising now ([Synchronisation](sync.md)) |
 | Journal | every booking, reversals |
 | Bank | read statements, book entries or accept the proposals |
-| Documents | read e-invoices into booking proposals, file other documents, download every original |
+| Documents | read e-invoices, PDFs and photos of receipts into booking proposals – what was read from a text is to be checked, the account can be changed –, file documents, find them by the words in them, see how long to keep them, download every original |
 | Invoices | the seller's details, customers, invoices written as XRechnung or ZUGFeRD ([Invoices](invoices.md)) |
 | Contacts | customers and suppliers with numbers, contact persons and bank account ([Contacts](contacts.md)) |
 | Accounts | balances, ledgers, opening balances |

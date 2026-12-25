@@ -12,7 +12,7 @@ use librotenado::{
 use spezado_core::{Command, split_gross};
 use spezado_law::{Facts, StandardAccounts};
 
-use crate::{AppError, Workspace, new_id};
+use crate::{AppError, ReceiptReading, Workspace, new_id};
 
 /// Today by the device's clock, in its time zone.
 pub fn today() -> Date {
@@ -51,6 +51,8 @@ pub struct ReadDocument {
     pub document: Document,
     /// The booking proposed from an e-invoice.
     pub proposal: Option<Booking>,
+    /// What was read from a photo or a PDF without an e-invoice, to be checked; the proposal rests on it.
+    pub reading: Option<ReceiptReading>,
     /// Why the file was not read as an e-invoice, if it looked like one.
     pub not_an_invoice: Option<String>,
     /// The contacts the other party of an e-invoice may be – the seller of a purchase, the buyer of a sale –, the
@@ -189,7 +191,8 @@ impl Workspace {
     }
 
     /// Reads a file as a document of an owner: stores its original and reads an e-invoice (XRechnung, ZUGFeRD) with a
-    /// booking proposal against `payment` – on a cash basis, the account it is paid from or to. Nothing is recorded.
+    /// booking proposal against `payment` – on a cash basis, the account it is paid from or to. A photo or a PDF without
+    /// an e-invoice is read by its text, by OCR if need be, which takes a moment. Nothing is recorded.
     pub fn read_document(
         &self,
         books: &BooksId,
@@ -255,6 +258,18 @@ impl Workspace {
             },
         };
         let mut document = document;
+        let mut reading = None;
+        if document.invoice.is_none() {
+            // A receipt that cannot be read is a document all the same.
+            reading = self.read_receipt(books, name, &document, bytes).ok().flatten();
+            if let Some(reading) = &reading {
+                if reading.invoice {
+                    document.kind = DocumentKind::Invoice;
+                }
+                document.number = reading.number.clone();
+                document.date = reading.date.as_ref().and_then(|d| d.parse().ok()).unwrap_or(received);
+            }
+        }
         let (mut contacts, mut new_contact) = (Vec::new(), None);
         if let Some(invoice) = document.invoice.as_deref_mut() {
             let (other, accounts) = match side {
@@ -299,9 +314,14 @@ impl Workspace {
                 };
                 propose_booking(&document, side, owner, &accounts).ok()
             }
-            None => None,
+            None => match (&reading, side) {
+                (Some(reading), InvoiceSide::Purchase) => {
+                    self.receipt_booking(books, owner, &document, reading, payment, None).ok().flatten()
+                }
+                _ => None,
+            },
         };
-        Ok(ReadDocument { document, proposal, not_an_invoice, contacts, new_contact })
+        Ok(ReadDocument { document, proposal, reading, not_an_invoice, contacts, new_contact })
     }
 
     /// Records a document and – if given – a booking resting on it, all or none.
@@ -319,7 +339,10 @@ impl Workspace {
             }
             commands.push((books.clone(), Command::Book(booking)));
         }
-        self.execute_all(commands)
+        let written = self.execute_all(commands)?;
+        // The books have it; the archive follows, now or with the next receipt.
+        let _ = self.archive_receipts(books);
+        Ok(written)
     }
 
     /// The documents recorded in a set of books, in the agreed order, with the events that recorded them – their

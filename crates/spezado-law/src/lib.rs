@@ -188,6 +188,12 @@ pub trait LawModule: std::fmt::Debug + Send + Sync {
         None
     }
 
+    /// The last day a document of `kind` dated `date` must be kept; none where the law says nothing.
+    fn keep_until(&self, kind: librotenado::DocumentKind, date: Date) -> Option<Date> {
+        let _ = (kind, date);
+        None
+    }
+
     /// The standard accounts of a national chart the module offers.
     fn standard_accounts(&self, national: &ChartTranslation) -> Option<StandardAccounts>;
 }

@@ -171,6 +171,7 @@ fn keys(app: &App) -> Vec<(Text, KeyCode)> {
         (Mode::Normal, Tab::Documents) => vec![
             (Text::KeyImport, char('i')),
             (Text::KeyNew, char('n')),
+            (Text::KeySearch, char('/')),
             (Text::KeyInvoice, char('r')),
             (Text::KeyCustomer, char('k')),
             (Text::KeyProfile, char('p')),
@@ -295,11 +296,11 @@ fn draw_tab(frame: &mut Frame, app: &App, area: Rect, hits: &mut Hits) {
             row_hits(hits, inner, 1, state.offset(), app.view.open_entries.len());
         }
         Tab::Documents => {
-            if app.view.documents.is_empty() {
+            if app.view.listed.is_empty() {
                 frame.render_widget(Paragraph::new(t(Text::NoDocuments)).style(dim()), inner);
                 return;
             }
-            let rows = app.view.documents.iter().map(|(_, d)| {
+            let rows = app.view.listed.iter().map(|d| {
                 Row::new(vec![
                     app.lang.date(d.date),
                     d.number.clone().unwrap_or_default(),
@@ -312,7 +313,7 @@ fn draw_tab(frame: &mut Frame, app: &App, area: Rect, hits: &mut Hits) {
             let table = Table::new(rows, widths).header(header).row_highlight_style(selected());
             let mut state = TableState::new().with_selected(Some(selected_row));
             frame.render_stateful_widget(table, inner, &mut state);
-            row_hits(hits, inner, 1, state.offset(), app.view.documents.len());
+            row_hits(hits, inner, 1, state.offset(), app.view.listed.len());
         }
         Tab::Payroll => {
             if app.view.payslips.is_empty() {

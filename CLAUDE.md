@@ -31,6 +31,9 @@ terminal, the web app, the command line and the API.
   and the way from 0.3, `sharing.rs` relay, invitations, rights, `gate.rs` the transport, open only while synchronising.
   Tests make workspaces with `KeyPlace::Workspace` – never the key store of the machine – and use
   `spezado-test-relay`, kernoid's relay in memory.
+- `spezado-receipts` – the archive of receipts on `aktujo-sdk`: a space per books, reading (OCR), what a text says as a receipt,
+  search, locks; `vat.rs` divides a total by rates of VAT. `spezado-app/src/receipts.rs` makes the booking proposal and
+  keeps the archive in step with the books, which carry the originals. The published aktujo, not its checkout.
 - `spezado-app` – `Workspace`: stamps (HLC, chain), stores and applies commands all or none, also across books;
   set-up, bookings across books (`transaction`), reports, export/import as JSON Lines; `opening.rs` opening balances
   against the opening balance sheet, `review.rs` the review list in words (German, English), `invoicing.rs` the
@@ -68,8 +71,8 @@ terminal, the web app, the command line and the API.
 - **One core, many interfaces:** the terminal interface, the API and the command line work through `spezado-app`
   only. The web app (Svelte 5, TypeScript, served by the binary) and the Flutter apps use the API.
 - **Nothing invented twice:** what is not accounting comes from [kernoid](https://kernoid.dev) (MIT kit; the relay
-  AGPL, a program of its own) – encryption, spaces, relay, storage, keys, codecs, HTTP and TLS. A gap there is closed
-  there.
+  AGPL, a program of its own) – encryption, spaces, relay, storage, keys, codecs, HTTP and TLS –, what is a document
+  from [aktujo](https://aktujo.dev) (MIT). A gap there is closed there.
 - **librotenado stays protocol only:** what every implementation must read, write and check the same way goes there
   (and may change while it is a draft); how spezado works stays here.
 - **Books stay apart, linked by transactions:** one set of books per organisation or person, all in one database;

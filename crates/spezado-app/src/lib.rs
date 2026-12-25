@@ -34,6 +34,7 @@ mod invoicing;
 mod obligations;
 mod opening;
 mod payroll;
+mod receipts;
 mod review;
 mod sync;
 mod workflows;
@@ -49,6 +50,7 @@ pub use invoicing::{
 pub use obligations::Obligation;
 pub use payroll::NewEmployment;
 pub use spezado_law_de::STATES as GERMAN_STATES;
+pub use spezado_receipts::{Job as ReceiptJob, Reader as ReceiptReader, Reading as ReceiptReading, Vat as ReceiptVat};
 pub use spezado_store::{KeyPlace, Member as SyncMember, RecoveryCode, Report as SyncReport, Rights};
 pub use workflows::{AccountChoice, ReadDocument, SimpleEntry, VatReturnDue, today};
 
@@ -139,6 +141,9 @@ pub enum AppError {
     /// Preparing, submitting or asking about a filing failed.
     #[error("{0}")]
     Adapter(String),
+    /// The archive of receipts failed.
+    #[error("{0}")]
+    Receipts(String),
     /// Books this device may only read.
     #[error("this device may only read the books {0}")]
     ReadOnly(BooksId),
@@ -204,6 +209,7 @@ pub struct Workspace {
     chart: Chart,
     law: Vec<Box<dyn LawModule>>,
     books: BTreeMap<BooksId, Books>,
+    archive: receipts::Archive,
 }
 
 /// The harmonised chart books are set up with.
@@ -276,7 +282,15 @@ impl Workspace {
         let device = store.device().clone();
         let law: Vec<Box<dyn LawModule>> = vec![Box::new(spezado_law_de::Germany)];
         let clock = Clock::new(device.clone());
-        let mut workspace = Workspace { store, device, clock, chart: Chart::v0_1(), law, books: BTreeMap::new() };
+        let mut workspace = Workspace {
+            store,
+            device,
+            clock,
+            chart: Chart::v0_1(),
+            law,
+            books: BTreeMap::new(),
+            archive: Default::default(),
+        };
         for books in workspace.store.books().cloned().collect::<Vec<_>>() {
             workspace.take_in(&books)?;
         }
