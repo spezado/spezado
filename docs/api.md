@@ -24,6 +24,10 @@ curl -s http://127.0.0.1:8048/api/v1/books -H "Authorization: Bearer $TOKEN"
 
 `GET /api/v1/devices` lists the devices paired, `DELETE /api/v1/devices/{device}` revokes one.
 
+On a [server for several people](server.md) nobody pairs: a request carries the provider's access token, or the cookie
+of a session and, when it changes something, the header `kernoid-csrf`. `GET /api/v1/session` says which of the two it
+is and who is signed in.
+
 ## What it offers
 
 | Area | Endpoints |
@@ -36,11 +40,12 @@ curl -s http://127.0.0.1:8048/api/v1/books -H "Authorization: Bearer $TOKEN"
 | Reports | `GET /books/{books}/reports`, `/reports/{report}`; `GET` `PUT /deadlines`; `GET /review` |
 | Fixed assets | `GET` `POST /books/{books}/assets`; `POST /assets/{asset}/disposal`; `POST /depreciation` |
 | Closing | `POST /books/{books}/closings`, `POST /books/{books}/reopenings`; `GET /gobd` |
+| People | on a server: `GET` `PUT /books/{books}/people`, `DELETE /people/{account}`; `GET /session` |
 | Synchronisation | `GET` `POST /books/{books}/sync` – status, synchronise now; `POST /sync/start`, `/sync/invitations` (with `rights`); `GET /sync/devices`, `DELETE /sync/devices/{member}`; `POST /sync/join`, `/sync/recover` |
 | Changes | `GET /events` – Server-Sent Events: `changed` with the books whenever something was written |
 
 Amounts are written with their currency, the value as a decimal string with a point –
 `{"value": "-12.40", "currency": "EUR"}`; amounts sent are decimal strings (`"1234.50"`), dates `YYYY-MM-DD`. Errors
-come as `{"error": "…"}`, in English, with a status of 400 (a request that cannot be read), 401 (no valid token), 404
+come as `{"error": "…"}`, in English, with a status of 400 (a request that cannot be read), 401 (no valid token), 403 (not allowed), 404
 or 422 (refused, e.g. a booking that does not balance). A browser, which cannot set headers for an event
 stream, passes its token as the query `token`.

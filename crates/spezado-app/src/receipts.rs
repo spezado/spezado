@@ -72,6 +72,21 @@ impl Workspace {
         Ok((receipts, space))
     }
 
+    /// Puts a file that is to be read as a document into the archive, unless it carries an e-invoice, and says whether
+    /// it waits to be read: whoever serves several people reads it by [`Workspace::next_receipt`], without holding the
+    /// workspace, before [`Workspace::read_document`].
+    pub fn receipt_waits(&self, books: &BooksId, name: Option<&str>, bytes: &[u8]) -> Result<bool, AppError> {
+        let media_type = crate::workflows::media_type(bytes);
+        let carries_invoice = || librotenado::en16931::read_pdf(bytes, &CurrencyTable::v0_1()).is_ok();
+        if !is_readable(media_type) || (media_type == "application/pdf" && carries_invoice()) {
+            return Ok(false);
+        }
+        self.get(books)?;
+        let (mut receipts, space) = self.receipts_of(books)?;
+        receipts.take(&space, name.unwrap_or_default(), media_type, bytes)?;
+        Ok(receipts.waits(&space, &hash_of(&ContentHash::of(bytes)))?)
+    }
+
     /// Reads a photo or a PDF that carries no e-invoice; none if there is nothing to read in it.
     pub(crate) fn read_receipt(
         &self,

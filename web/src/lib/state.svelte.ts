@@ -2,6 +2,7 @@
 // The state of the web app: language, appearance, the books shown, the year, the page – and a counter that grows
 // whenever the books change, so that pages read again.
 
+import type { Schemas } from "./api";
 import { catalog, type Key, type Lang } from "./i18n";
 
 export const pages = ["overview", "journal", "bank", "documents", "invoices", "accounts", "reports", "review", "closing", "contacts", "assets", "payroll", "taxes", "book"] as const;
@@ -35,6 +36,9 @@ export const app = $state({
   lang: (stored("spezado.lang") as Lang | null) ?? browser,
   theme: (stored("spezado.theme") as Theme | null) ?? "auto",
   books: null as string | null,
+  /** On a server, who is signed in and what they may do in the books shown. */
+  person: null as Schemas["PersonView"] | null,
+  rights: null as string | null,
   year: new Date().getFullYear(),
   page: page(),
   version: 0,
@@ -49,6 +53,15 @@ export function t(key: Key): string {
 
 export function go(to: Page): void {
   location.hash = `#/${to}`;
+}
+
+/** The books shown last, to come back to. */
+export const lastBooks = () => stored("spezado.books");
+
+export function showBooks(books: Schemas["BooksSummary"] | null): void {
+  app.books = books?.id ?? null;
+  app.rights = books?.rights ?? null;
+  if (books) store("spezado.books", books.id);
 }
 
 export function setLang(lang: Lang): void {

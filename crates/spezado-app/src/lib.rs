@@ -34,6 +34,7 @@ mod invoicing;
 mod obligations;
 mod opening;
 mod payroll;
+mod people;
 mod receipts;
 mod review;
 mod sync;
@@ -49,9 +50,10 @@ pub use invoicing::{
 };
 pub use obligations::Obligation;
 pub use payroll::NewEmployment;
+pub use people::ServerPerson;
 pub use spezado_law_de::STATES as GERMAN_STATES;
 pub use spezado_receipts::{Job as ReceiptJob, Reader as ReceiptReader, Reading as ReceiptReading, Vat as ReceiptVat};
-pub use spezado_store::{KeyPlace, Member as SyncMember, RecoveryCode, Report as SyncReport, Rights};
+pub use spezado_store::{Author, KeyPlace, Member as SyncMember, RecoveryCode, Report as SyncReport, Rights};
 pub use workflows::{AccountChoice, ReadDocument, SimpleEntry, VatReturnDue, today};
 
 /// Why the workspace refused or failed.
@@ -144,6 +146,15 @@ pub enum AppError {
     /// The archive of receipts failed.
     #[error("{0}")]
     Receipts(String),
+    /// The people of a server could not be read.
+    #[error("the people of this server: {0}")]
+    People(String),
+    /// Nobody of that address or account has signed in at the server.
+    #[error("{0:?} has not signed in here yet; they can be let in once they have")]
+    UnknownPerson(String),
+    /// Books would be left without anybody who manages them.
+    #[error("somebody has to manage the books; let another person manage them first")]
+    LastManager,
     /// Books this device may only read.
     #[error("this device may only read the books {0}")]
     ReadOnly(BooksId),
@@ -210,6 +221,7 @@ pub struct Workspace {
     law: Vec<Box<dyn LawModule>>,
     books: BTreeMap<BooksId, Books>,
     archive: receipts::Archive,
+    acting: Option<Author>,
 }
 
 /// The harmonised chart books are set up with.
@@ -290,6 +302,7 @@ impl Workspace {
             law,
             books: BTreeMap::new(),
             archive: Default::default(),
+            acting: None,
         };
         for books in workspace.store.books().cloned().collect::<Vec<_>>() {
             workspace.take_in(&books)?;
@@ -365,7 +378,7 @@ impl Workspace {
             rows.push((id, canonical));
             hashes.push(hash);
         }
-        self.store.append(&rows)?;
+        self.store.append(&rows, self.acting.as_ref())?;
         self.books.extend(working);
         Ok(hashes)
     }
@@ -402,6 +415,9 @@ impl Workspace {
             Command::SelectChart(CHART.into()),
         ];
         self.execute_all(commands.into_iter().map(|command| (id.clone(), command)).collect())?;
+        if let Some(person) = self.acting.clone() {
+            self.set_rights(&id, &person.account, Some(Rights::Manage))?;
+        }
         Ok(id)
     }
 

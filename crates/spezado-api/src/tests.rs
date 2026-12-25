@@ -16,10 +16,10 @@ use tower::ServiceExt;
 use crate::{Api, router, utoipa_openapi};
 
 /// A temporary directory, removed when dropped.
-struct Scratch(PathBuf);
+pub(crate) struct Scratch(pub(crate) PathBuf);
 
 impl Scratch {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let path = std::env::temp_dir().join(format!("spezado-api-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         Scratch(path)
@@ -33,7 +33,7 @@ impl Drop for Scratch {
 }
 
 /// Sends a request; returns the status and the body as JSON (null when empty).
-async fn send(
+pub(crate) async fn send(
     app: &Router,
     method: Method,
     uri: &str,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The client of spezado's API, typed from api/openapi.json, with the token of this device.
+// The client of spezado's API, typed from api/openapi.json, with the token of this device – or, on a server, the cookie of
+// whoever signed in, which the browser sends by itself.
 
 import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "./api-types";
@@ -7,6 +8,8 @@ import type { components, paths } from "./api-types";
 export type Schemas = components["schemas"];
 
 const TOKEN = "spezado.token";
+/** What a change made with the cookie of a session has to carry: no other site can send it. */
+const OWN = "kernoid-csrf";
 
 /** The token of this device, if it is paired; kept in this browser only. */
 export function token(): string | null {
@@ -30,6 +33,7 @@ const authorise: Middleware = {
   onRequest({ request }) {
     const current = token();
     if (current) request.headers.set("Authorization", `Bearer ${current}`);
+    request.headers.set(OWN, "1");
     return request;
   },
 };
@@ -46,8 +50,7 @@ export function problem(error: unknown, response: Response): string {
 /** Calls `changed` whenever the books change, until the returned function is called. */
 export function onChange(changed: (books: string) => void): () => void {
   const current = token();
-  if (!current) return () => {};
-  const source = new EventSource(`/api/v1/events?token=${encodeURIComponent(current)}`);
+  const source = new EventSource(current ? `/api/v1/events?token=${encodeURIComponent(current)}` : "/api/v1/events");
   source.addEventListener("changed", (event) => {
     const data = JSON.parse((event as MessageEvent<string>).data) as { books: string };
     changed(data.books);
@@ -55,9 +58,16 @@ export function onChange(changed: (books: string) => void): () => void {
   return () => source.close();
 }
 
+/** Signs out of a server: here, and – where it says how – at the provider. */
+export async function signOut(): Promise<void> {
+  const response = await fetch("/auth/logout", { method: "POST", headers: { [OWN]: "1" } });
+  const body = (await response.json().catch(() => null)) as { next?: string } | null;
+  location.assign(body?.next ?? "/");
+}
+
 /** Sends a file to the API as it is; returns the answer's JSON or what went wrong. */
 export async function upload<T>(path: string, file: Blob): Promise<{ data: T | null; failure: string | null }> {
-  const headers: Record<string, string> = { "Content-Type": "application/octet-stream" };
+  const headers: Record<string, string> = { "Content-Type": "application/octet-stream", [OWN]: "1" };
   const current = token();
   if (current) headers.Authorization = `Bearer ${current}`;
   const response = await fetch(path, { method: "POST", headers, body: file });

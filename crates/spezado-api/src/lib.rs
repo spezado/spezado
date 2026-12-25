@@ -38,10 +38,12 @@ mod invoices;
 mod payroll;
 mod records;
 mod routes;
+mod server;
 mod sync;
 mod tls;
 
 pub use routes::ApiDoc;
+pub use server::{Settings, serve_people};
 
 /// The description of the API in OpenAPI, as pretty JSON – what `api/openapi.json` holds.
 pub fn utoipa_openapi() -> String {
@@ -55,6 +57,9 @@ pub enum ServeError {
     /// The network or the runtime.
     #[error("{0}")]
     Io(#[from] std::io::Error),
+    /// What a server is told does not go.
+    #[error("{0}")]
+    Settings(String),
 }
 
 /// An answer that went wrong: a status and what to say.
@@ -79,7 +84,9 @@ impl ApiError {
 impl From<AppError> for ApiError {
     fn from(error: AppError) -> Self {
         let status = match &error {
-            AppError::UnknownBooks(_) | AppError::UnknownReport(_) => StatusCode::NOT_FOUND,
+            AppError::UnknownBooks(_) | AppError::UnknownReport(_) | AppError::UnknownPerson(_) => {
+                StatusCode::NOT_FOUND
+            }
             AppError::Command(CommandError::NotFounded) => StatusCode::NOT_FOUND,
             AppError::Store(_) | AppError::Write { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::FinTsNotRegistered | AppError::FinTsNotBuilt => StatusCode::NOT_IMPLEMENTED,
@@ -120,6 +127,8 @@ pub struct Api {
     pairing: Arc<Mutex<Option<(String, Instant)>>>,
     changes: broadcast::Sender<dto::Change>,
     pending: Arc<Mutex<records::Pending>>,
+    /// How people sign in, on a server; else devices pair.
+    sign_in: Option<Arc<server::SignIn>>,
 }
 
 /// The hash a token is stored and found by.
@@ -141,7 +150,13 @@ impl Api {
             pairing: Arc::new(Mutex::new(None)),
             changes,
             pending: Arc::new(Mutex::new(Default::default())),
+            sign_in: None,
         }
+    }
+
+    /// The API on the workspace of a server, for people who sign in.
+    pub(crate) fn for_people(workspace: Workspace, sign_in: server::SignIn) -> Self {
+        Api { sign_in: Some(Arc::new(sign_in)), ..Api::new(workspace) }
     }
 
     /// A new code to pair a device with, valid for a quarter of an hour; the one before stops being valid.
@@ -157,15 +172,19 @@ impl Api {
         *self.pairing.lock().expect("the pairing code") = Some((code.to_owned(), Instant::now() + PAIRING));
     }
 
-    /// Runs `work` on the workspace, away from the server's threads.
+    /// Runs `work` on the workspace, away from the server's threads – for the person who asks, on a server.
     async fn run<T: Send + 'static>(
         &self,
         work: impl FnOnce(&mut Workspace) -> Result<T, ApiError> + Send + 'static,
     ) -> Result<T, ApiError> {
         let workspace = self.workspace.clone();
+        let who = server::WHO.try_with(Clone::clone).ok();
         tokio::task::spawn_blocking(move || {
             let mut workspace = workspace.lock().map_err(|_| ApiError::bad("the workspace failed earlier"))?;
-            work(&mut workspace)
+            workspace.act_for(who);
+            let done = work(&mut workspace);
+            workspace.act_for(None);
+            done
         })
         .await
         .map_err(|error| ApiError(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
@@ -188,6 +207,9 @@ impl Api {
 
     /// Exchanges the pairing code for a token of a new device; the code is used up.
     async fn pair(&self, request: dto::PairRequest) -> Result<dto::Paired, ApiError> {
+        if self.sign_in.is_some() {
+            return Err(ApiError(StatusCode::FORBIDDEN, "people sign in at this server, devices do not pair".into()));
+        }
         {
             let mut pairing = self.pairing.lock().expect("the pairing code");
             match pairing.as_ref() {
@@ -225,8 +247,11 @@ impl Api {
 }
 
 /// Lets through only requests with the token of a paired device – as `Authorization: Bearer`, or, for the stream of
-/// events a browser opens without headers, as the query `token`.
+/// events a browser opens without headers, as the query `token`; on a server, only those of people signed in.
 async fn authorise(State(api): State<Api>, headers: HeaderMap, request: Request, next: Next) -> Response {
+    if let Some(sign_in) = api.sign_in.clone() {
+        return server::authorise(api, sign_in, request, next).await;
+    }
     let bearer = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
@@ -294,12 +319,15 @@ pub fn router(api: Api) -> Router {
         .merge(invoices::routes())
         .merge(sync::routes())
         .merge(filings::routes())
+        .merge(server::routes())
         .layer(axum::extract::DefaultBodyLimit::max(MAX_FILE))
         .route_layer(middleware::from_fn_with_state(api.clone(), authorise));
+    let signing_in = server::signing_in(&api);
     Router::new()
         .nest("/api/v1", open.merge(protected).fallback(|| async { ApiError::not_found("no such route of the API") }))
         .fallback(web_app)
         .with_state(api)
+        .merge(signing_in)
 }
 
 /// Where `serve` listens and what it tells: the address to open, the pairing code, and – with TLS – the fingerprint
@@ -332,9 +360,8 @@ impl Pairing {
 const GRACE: Duration = Duration::from_secs(5);
 
 /// Bounds what one address of the network may ask: a code to pair with cannot be guessed, nor the memory filled.
-fn beyond_this_device(app: Router) -> Router {
+fn gated(app: Router, known: forwarded::Listener) -> Router {
     let bodies = Bodies { most: MAX_FILE, memory: 8 * MAX_FILE, timeout: Duration::from_secs(5 * 60) };
-    let known = forwarded::Listener { trusted_proxies: vec![], headers: Default::default(), tls: true };
     app.layer(middleware::from_fn_with_state(Arc::new(Gate::new(20, 200, bodies)), gate::layer))
         .layer(middleware::from_fn_with_state(known, forwarded::layer))
 }
@@ -368,7 +395,8 @@ pub fn serve(
         let address = listener.local_addr()?;
         let mut app = router(api.clone());
         if tls.is_some() {
-            app = beyond_this_device(app);
+            let known = forwarded::Listener { trusted_proxies: vec![], headers: Default::default(), tls: true };
+            app = gated(app, known);
         }
         let (acceptor, fingerprint) = tls.map(|(config, fingerprint)| (TlsAcceptor::from(config), fingerprint)).unzip();
         let link = match &fingerprint {
@@ -381,5 +409,7 @@ pub fn serve(
     })
 }
 
+#[cfg(test)]
+mod server_tests;
 #[cfg(test)]
 mod tests;

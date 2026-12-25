@@ -17,6 +17,7 @@ publish = false
 # The protocol (MIT, its reference data CC BY 4.0).
 librotenado = "=0.25.0"
 # The foundation (MIT): encrypted spaces and their store, codecs, keys, HTTP and TLS – and its relay for the tests (AGPL).
+kernoid-auth = { version = "=0.10.0", default-features = false, features = ["axum"] }
 kernoid-base = "=0.10.0"
 kernoid-blob = "=0.10.0"
 kernoid-codec = "=0.10.0"
@@ -70,6 +71,7 @@ opt-level = 3
 # versions above raised, before this is pushed.
 [patch.crates-io]
 librotenado = { path = "../../librotenado/librotenado/crates/librotenado" }
+kernoid-auth = { path = "../../../../../build/wt-spezado/kernoid/crates/kernoid-auth" }
 kernoid-base = { path = "../../../../../build/wt-spezado/kernoid/kit/base" }
 kernoid-blob = { path = "../../../../../build/wt-spezado/kernoid/kit/blob" }
 kernoid-codec = { path = "../../../../../build/wt-spezado/kernoid/kit/codec" }

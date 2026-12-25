@@ -3,7 +3,7 @@
   import { api, problem, type Schemas } from "../lib/api";
   import { app, t } from "../lib/state.svelte";
 
-  let { onsetup }: { onsetup: () => void } = $props();
+  let { onsetup, oncancel }: { onsetup: () => void; oncancel?: () => void } = $props();
   const year = new Date().getFullYear();
   let form = $state({
     name: "",
@@ -99,9 +99,12 @@
       </select>
     </label>
     {#if failure}<p class="error" role="alert">{failure}</p>{/if}
-    <div class="row-actions"><button type="submit">{t("setUp")}</button></div>
+    <div class="row-actions"><button type="submit">{t("setUp")}</button>{#if oncancel}<button type="button" class="quiet" onclick={oncancel}>{t("cancelSetUp")}</button>{/if}</div>
   </form>
 
+  {#if app.person}
+    <p class="muted">{t("waitForBooks")}</p>
+  {:else}
   <h2>{t("fromOtherDevice")}</h2>
   {#if joined}
     <p role="status">{t("joinWaiting")}</p>
@@ -123,6 +126,7 @@
     </details>
   {/if}
   {#if otherFailure}<p class="error" role="alert">{otherFailure}</p>{/if}
+  {/if}
 </section>
 
 <style>

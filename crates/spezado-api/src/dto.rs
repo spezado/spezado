@@ -68,6 +68,39 @@ pub struct BooksSummary {
     pub owner_name: Option<String>,
     /// The national chart of accounts: `"de-skr03"`.
     pub chart: Option<String>,
+    /// On a server, what the person signed in may do there: `read`, `write` or `manage`.
+    pub rights: Option<String>,
+}
+
+/// Whether people sign in here, and who has.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct Session {
+    /// A server people sign in at, by `/auth/login?next=/`; else devices pair.
+    pub server: bool,
+    /// Who is signed in.
+    pub person: Option<PersonView>,
+}
+
+/// A person who has signed in at the server.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct PersonView {
+    /// The identity of their account.
+    pub account: String,
+    /// Their name.
+    pub name: String,
+    /// Their address, if the provider has checked it.
+    pub address: Option<String>,
+    /// What they may do in the books asked about: `read`, `write` or `manage`.
+    pub rights: Option<String>,
+}
+
+/// Letting a person into books.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct LetIn {
+    /// Their address or account; they have signed in before.
+    pub person: String,
+    /// `read`, `write` or `manage`.
+    pub rights: String,
 }
 
 /// Setting up books for a person.
@@ -227,6 +260,8 @@ pub struct PostingView {
 pub struct JournalEntry {
     /// The event that recorded it.
     pub event: String,
+    /// On a server, the name of the person who recorded it.
+    pub by: Option<String>,
     /// Its date.
     pub date: String,
     /// Its text.

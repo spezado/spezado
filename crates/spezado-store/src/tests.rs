@@ -58,10 +58,10 @@ fn events_are_kept_per_books_encrypted_and_survive_reopening() {
     {
         let mut store = create(&scratch, "laptop");
         assert!(Store::create(&scratch.0, "other".parse().unwrap(), KeyPlace::Workspace).is_err());
-        store.append(&[(books(1), first.clone()), (books(2), second)]).unwrap();
+        store.append(&[(books(1), first.clone()), (books(2), second)], None).unwrap();
         // An event that does not follow keeps the other out, too.
         let good = next(&mut one.clone(), &mut clock, Payload::BooksFounded { books: books(1) });
-        assert!(store.append(&[(books(1), good), (books(1), first)]).is_err());
+        assert!(store.append(&[(books(1), good), (books(1), first)], None).is_err());
         store.set_setting(Some(&books(1)), "chart", "de-skr03").unwrap();
         store.set_setting(Some(&books(1)), "chart", "de-skr04").unwrap();
     }
@@ -102,9 +102,9 @@ fn originals_go_with_the_books_that_name_them() {
     assert_eq!(store.put_original(b"<Invoice/>").unwrap(), hash);
     assert_eq!(store.original(&hash).unwrap().as_deref(), Some(&b"<Invoice/>"[..]), "read, not booked");
     assert_eq!(store.original(&ContentHash::of(b"other")).unwrap(), None);
-    store.append(&[(books(1), naming(&mut one, &mut clock, &hash))]).unwrap();
+    store.append(&[(books(1), naming(&mut one, &mut clock, &hash))], None).unwrap();
     // The other books keep it, too: each can be shared alone.
-    store.append(&[(books(2), naming(&mut two, &mut clock, &hash))]).unwrap();
+    store.append(&[(books(2), naming(&mut two, &mut clock, &hash))], None).unwrap();
     drop(store);
     let store = Store::open(&scratch.0, KeyPlace::Workspace).unwrap();
     assert_eq!(store.original(&hash).unwrap().as_deref(), Some(&b"<Invoice/>"[..]));
@@ -168,7 +168,7 @@ fn a_workspace_before_0_4_is_taken_over_with_every_hash() {
     let mut clock = Clock::new("laptop-2".parse().unwrap());
     set.ordered().iter().for_each(|(_, event)| clock.observe(&event.time, 1_000));
     let more = next(&mut set, &mut clock, Payload::BooksFounded { books: books(1) });
-    store.append(&[(books(1), more)]).unwrap();
+    store.append(&[(books(1), more)], None).unwrap();
     let mut forged = set.clone();
     let forged = next(&mut forged, &mut clock, Payload::BooksFounded { books: books(1) });
     assert!(store.import(&books(1), &[&forged]).is_err());

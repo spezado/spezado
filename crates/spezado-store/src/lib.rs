@@ -38,7 +38,7 @@ use kernoid_spaces::{
     },
     streams::Streams,
 };
-use librotenado::{BooksId, ContentHash, Date, EventSet};
+use librotenado::{BooksId, ContentHash, Date, EventHash, EventSet};
 use serde::{Deserialize, Serialize};
 
 use folder::{DATABASE, ORIGINALS};
@@ -118,6 +118,17 @@ pub(crate) enum Carried {
     AccessEnds { device: DeviceKeyId, until: Date },
     /// What people call the device that wrote this.
     DeviceNamed { name: String },
+    /// Who had the device that wrote this write these events: people on a server.
+    WrittenFor { events: Vec<EventHash>, account: String, name: String },
+}
+
+/// A person a server writes for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Author {
+    /// The identity of their account.
+    pub account: String,
+    /// Their name, as it was then.
+    pub name: String,
 }
 
 /// Where one set of books is, read from its space stream.
@@ -130,6 +141,8 @@ pub(crate) struct Kept {
     pub imported: Vec<Vec<ContentHash>>,
     pub ends: BTreeMap<DeviceKeyId, Date>,
     pub names: BTreeMap<DeviceId, String>,
+    /// For whom events were written, and the device that says so.
+    pub authors: Arc<BTreeMap<EventHash, (DeviceId, Author)>>,
 }
 
 /// The store of a workspace.
@@ -243,7 +256,7 @@ impl Store {
         let log = self.streams.log(space, &self.streams.space_stream(space)?)?;
         let mut of = None;
         let (mut originals, mut imported) = (BTreeMap::new(), Vec::new());
-        let (mut ends, mut names) = (BTreeMap::new(), BTreeMap::new());
+        let (mut ends, mut names, mut authors) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
         for (_, event) in log.ordered() {
             // What a later version writes is passed over.
             let Ok(carried) = event.payload::<Carried>() else { continue };
@@ -254,9 +267,18 @@ impl Store {
                 Carried::EventsImported { parts } => imported.push(parts),
                 Carried::AccessEnds { device, until } => _ = ends.insert(device, until),
                 Carried::DeviceNamed { name } => _ = names.insert(event.device().clone(), name),
+                Carried::WrittenFor { events, account, name } => {
+                    for written in events {
+                        let author = Author { account: account.clone(), name: name.clone() };
+                        authors.entry(written).or_insert((event.device().clone(), author));
+                    }
+                }
             }
         }
-        Ok(of.map(|(books, stream)| (books, Kept { space: space.clone(), stream, originals, imported, ends, names })))
+        let authors = Arc::new(authors);
+        Ok(of.map(|(books, stream)| {
+            (books, Kept { space: space.clone(), stream, originals, imported, ends, names, authors })
+        }))
     }
 
     pub(crate) fn kept(&self, books: &BooksId) -> Result<&Kept, StoreError> {
@@ -288,6 +310,7 @@ impl Store {
             imported: vec![],
             ends: BTreeMap::new(),
             names: BTreeMap::new(),
+            authors: Arc::default(),
         };
         self.books.insert(books.clone(), kept.clone());
         Ok(kept)
@@ -322,18 +345,43 @@ impl Store {
     }
 
     /// Stores events this device wrote, each as `(books, canonical encoding)`, in one set of books or several, all or
-    /// none. Books the store does not know are founded. The originals the events name are kept with their books.
-    pub fn append(&mut self, events: &[(BooksId, Vec<u8>)]) -> Result<(), StoreError> {
+    /// none. Books the store does not know are founded. The originals the events name are kept with their books. On a
+    /// server, `author` is the person they are written for.
+    pub fn append(&mut self, events: &[(BooksId, Vec<u8>)], author: Option<&Author>) -> Result<(), StoreError> {
         let mut batch = Vec::with_capacity(events.len());
+        let mut written: BTreeMap<BooksId, Vec<EventHash>> = BTreeMap::new();
         for (books, canonical) in events {
             let kept = self.found(books)?;
             self.keep_originals(books, canonical)?;
             let event =
                 Event::read(canonical).map_err(|e| StoreError::Event { books: books.clone(), error: e.to_string() })?;
             batch.push((kept.space, kept.stream, event));
+            written.entry(books.clone()).or_default().push(ContentHash::of(canonical));
+        }
+        // Before the events: should this break off, a note names events that are not there, and none lacks its note.
+        if let Some(author) = author {
+            for (books, events) in written {
+                self.note_author(&books, events, author)?;
+            }
         }
         self.streams.write_events(&batch)?;
         self.forget_staged(events.iter().map(|(_, canonical)| canonical.as_slice()))
+    }
+
+    fn note_author(&mut self, books: &BooksId, events: Vec<EventHash>, author: &Author) -> Result<(), StoreError> {
+        let Author { account, name } = author.clone();
+        let space = self.kept(books)?.space.clone();
+        self.carry(&space, &Carried::WrittenFor { events: events.clone(), account, name })?;
+        let kept = self.books.get_mut(books).expect("kept");
+        let authors = Arc::make_mut(&mut kept.authors);
+        authors.extend(events.into_iter().map(|event| (event, (self.device.clone(), author.clone()))));
+        Ok(())
+    }
+
+    /// For whom an event was written, as the device that wrote it says – none on a device of one's own.
+    pub fn author(&self, books: &BooksId, event: &EventHash, device: &DeviceId) -> Option<&Author> {
+        let (by, author) = self.books.get(books)?.authors.get(event)?;
+        (by == device).then_some(author)
     }
 
     /// Takes over events of books that devices outside of their space wrote – exported from another workspace –, each in

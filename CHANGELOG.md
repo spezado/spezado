@@ -19,6 +19,11 @@
   found by the words in them (`/` in the terminal, a search field in the web app, `search` in the API) and show how long
   they must be kept at least (§ 147 AO); in the archive they are locked. API: `reading` in a document read, `account` on
   recording it, `keep_until`.
+- **A server for several people**: `spezado serve --server server.toml`. They sign in at an OpenID provider – a kernoid or
+  any other –, see the books somebody let them into, to read, write or manage them, and the journal names who recorded
+  what ([A server for several people](docs/server.md)). `spezado people` on the command line; API: `/session`,
+  `/books/{books}/people`, `rights` of books, `by` in the journal.
+- The web app shows several sets of books: a choice at the top, and new ones beside those there are.
 - Serving, TLS, tokens, QR codes and ZIP files are kernoid's, too: `serve --listen` speaks HTTP/2, bounds what one address
   may ask, and a new certificate holds for 20 years; paired devices and certificates made before stay valid.
 - The container image runs `spezado serve`; `deploy/compose.yaml` starts kernoid's relay.

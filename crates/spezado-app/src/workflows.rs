@@ -580,7 +580,7 @@ fn number_key(number: &Option<String>) -> (usize, String) {
 }
 
 /// The media type of a file by its first bytes: PDF, XML, PNG, JPEG, else unknown.
-fn media_type(bytes: &[u8]) -> &'static str {
+pub(crate) fn media_type(bytes: &[u8]) -> &'static str {
     let trimmed = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let start = trimmed.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(0);
     match &trimmed[start..] {

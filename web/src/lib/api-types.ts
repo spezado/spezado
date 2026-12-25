@@ -736,6 +736,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/books/{books}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who may do what in the books, on a server. */
+        get: operations["people"];
+        /** Lets someone who has signed in at the server into the books, or changes what they may do there. */
+        put: operations["let_in"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/books/{books}/people/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Takes someone out of the books. */
+        delete: operations["take_out"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/books/{books}/profit-tax": {
         parameters: {
             query?: never;
@@ -1054,6 +1089,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether people sign in here, and who has: the first a web app asks. */
+        get: operations["session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/join": {
         parameters: {
             query?: never;
@@ -1206,6 +1258,8 @@ export interface components {
             owner?: string | null;
             /** @description The owner's name. */
             owner_name?: string | null;
+            /** @description On a server, what the person signed in may do there: `read`, `write` or `manage`. */
+            rights?: string | null;
         };
         /** @description Closing the books up to a date. */
         Close: {
@@ -1547,6 +1601,8 @@ export interface components {
         JournalEntry: {
             /** @description What moved: the sum of its debits. */
             amount: components["schemas"]["Amount"];
+            /** @description On a server, the name of the person who recorded it. */
+            by?: string | null;
             /** @description Its date. */
             date: string;
             /** @description The documents it rests on. */
@@ -1561,6 +1617,13 @@ export interface components {
             reverses?: string | null;
             /** @description Its text. */
             text: string;
+        };
+        /** @description Letting a person into books. */
+        LetIn: {
+            /** @description Their address or account; they have signed in before. */
+            person: string;
+            /** @description `read`, `write` or `manage`. */
+            rights: string;
         };
         /** @description A line of a booking to write. */
         Line: {
@@ -1846,6 +1909,17 @@ export interface components {
             /** @description The last day. */
             to: string;
         };
+        /** @description A person who has signed in at the server. */
+        PersonView: {
+            /** @description The identity of their account. */
+            account: string;
+            /** @description Their address, if the provider has checked it. */
+            address?: string | null;
+            /** @description Their name. */
+            name: string;
+            /** @description What they may do in the books asked about: `read`, `write` or `manage`. */
+            rights?: string | null;
+        };
         /** @description A line of a booking. */
         PostingView: {
             /** @description The account's identity. */
@@ -1995,6 +2069,12 @@ export interface components {
         Saved: {
             /** @description Its identity. */
             id: string;
+        };
+        /** @description Whether people sign in here, and who has. */
+        Session: {
+            person?: components["schemas"]["PersonView"] | null;
+            /** @description A server people sign in at, by `/auth/login?next=/`; else devices pair. */
+            server: boolean;
         };
         /** @description Setting the adapter of a country. */
         SetAdapter: {
@@ -3784,6 +3864,110 @@ export interface operations {
             };
         };
     };
+    people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                books: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonView"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    let_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                books: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    take_out: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                books: string;
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     profit_tax: {
         parameters: {
             query?: {
@@ -4367,6 +4551,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegionView"][];
+                };
+            };
+        };
+    };
+    session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

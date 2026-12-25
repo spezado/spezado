@@ -14,7 +14,7 @@ use librotenado::{AccountId, Booking, BooksId, Date, Money, Names, PartyId, Pers
 use serde::Deserialize;
 use spezado_app::{Party, SimpleEntry, Workspace, today};
 use spezado_core::{Command, parse_amount};
-use tokio_stream::{StreamExt, wrappers::BroadcastStream};
+use tokio_stream::wrappers::BroadcastStream;
 use utoipa::{IntoParams, OpenApi};
 
 use crate::{Api, ApiError, dto};
@@ -100,7 +100,11 @@ use crate::{Api, ApiError, dto};
         crate::filings::submit,
         crate::filings::refresh,
         crate::filings::adapter,
-        crate::filings::set_adapter
+        crate::filings::set_adapter,
+        crate::server::session,
+        crate::server::people,
+        crate::server::let_in,
+        crate::server::take_out
     ),
     components(schemas(dto::Problem))
 )]
@@ -108,7 +112,10 @@ pub struct ApiDoc;
 
 /// The routes anyone on the device may call.
 pub fn open() -> Router<Api> {
-    Router::new().route("/openapi.json", get(openapi)).route("/pair", post(pair))
+    Router::new()
+        .route("/openapi.json", get(openapi))
+        .route("/pair", post(pair))
+        .route("/session", get(crate::server::session))
 }
 
 /// The routes for paired devices.
@@ -167,7 +174,7 @@ fn eur() -> librotenado::Currency {
     "EUR".parse().expect("a currency")
 }
 
-fn books_id(text: &str) -> Result<BooksId, ApiError> {
+pub(crate) fn books_id(text: &str) -> Result<BooksId, ApiError> {
     text.parse().map_err(|_| ApiError::bad(format!("not the identity of books: {text:?}")))
 }
 
@@ -258,9 +265,22 @@ async fn revoke(State(api): State<Api>, Path(device): Path<String>) -> Result<()
 /// passes its token as the query `token`.
 #[utoipa::path(get, path = "/api/v1/events", responses((status = 200, description = "text/event-stream of dto::Change")))]
 async fn events(State(api): State<Api>) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let stream = BroadcastStream::new(api.changes.subscribe()).filter_map(|change| {
-        let change = change.ok()?;
-        Some(Ok(Event::default().event("changed").json_data(change).expect("a change in JSON")))
+    let who = crate::server::WHO.try_with(Clone::clone).ok();
+    let changes = BroadcastStream::new(api.changes.subscribe());
+    let stream = futures_util::StreamExt::filter_map(changes, move |change| {
+        let (api, who) = (api.clone(), who.clone());
+        async move {
+            let change = change.ok()?;
+            if let Some(who) = who {
+                // Asked each time: they may have been taken out since.
+                let books = books_id(&change.books).ok()?;
+                let may = api.run(move |workspace| Ok(workspace.rights_of(&who.account, &books)?.is_some())).await;
+                if !may.unwrap_or(false) {
+                    return None;
+                }
+            }
+            Some(Ok(Event::default().event("changed").json_data(change).expect("a change in JSON")))
+        }
     });
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
@@ -270,7 +290,12 @@ async fn events(State(api): State<Api>) -> Sse<impl Stream<Item = Result<Event, 
 async fn books(State(api): State<Api>) -> Result<Json<Vec<dto::BooksSummary>>, ApiError> {
     api.run(|workspace| {
         let mut list = Vec::new();
+        let seen = crate::server::seen(workspace)?;
         for (id, books) in workspace.books() {
+            let rights = seen.as_ref().map(|seen| seen.get(id));
+            if rights == Some(None) {
+                continue;
+            }
             let owner = books.events().owners().first().map(|o| (*o).clone());
             let (organisations, persons) = books.events().parties();
             let name = owner.as_ref().and_then(|o| {
@@ -285,6 +310,7 @@ async fn books(State(api): State<Api>) -> Result<Json<Vec<dto::BooksSummary>>, A
                 owner: owner.map(|o| o.to_string()),
                 owner_name: name,
                 chart,
+                rights: rights.flatten().copied().map(crate::server::rights_text),
             });
         }
         Ok(Json(list))
@@ -326,6 +352,7 @@ async fn set_up(State(api): State<Api>, Json(setup): Json<dto::SetUp>) -> Result
                 owner: Some(id.to_string()),
                 owner_name: Some(setup.name),
                 chart: Some(setup.chart),
+                rights: workspace.acting().map(|_| "manage".into()),
             })
         })
         .await?;
@@ -405,6 +432,7 @@ async fn journal(
         let owner = owner(workspace, &books)?;
         let (_, first, last) = year_range(query.year);
         let names = account_names(workspace, &books, &owner, query.lang.as_deref().unwrap_or("de"))?;
+        let authors = workspace.authors(&books)?;
         let entries = workspace.get(&books)?.journal(Some(&owner), Some(first), Some(last));
         Ok(Json(
             entries
@@ -413,6 +441,7 @@ async fn journal(
                     let debit: i128 = entry.booking.postings.iter().map(|p| p.amount.base_units().max(0)).sum();
                     let currency = entry.booking.postings[0].amount.currency().clone();
                     dto::JournalEntry {
+                        by: authors.get(&entry.event).map(|author| author.name.clone()),
                         event: entry.event.to_string(),
                         date: entry.booking.date.to_string(),
                         text: entry.booking.text.clone(),

@@ -9,9 +9,9 @@ monorepo for the Rust core, CLI/TUI, client, relay, backend, desktop app, progre
 modules. The data model and protocol live in [librotenado](https://github.com/librotenado/librotenado) (MIT library,
 CC BY 4.0 specification); the design is in [docs/spec.md](docs/spec.md).
 
-Version 0.3.0, a preview (`CHANGELOG.md`): milestones 0 to 3 and 5 – core, terminal interface, bank, API, web app and
-synchronisation – and `spezado tray` with autostart, on
-librotenado 0.15.0 (from crates.io). The crates and what goes where are listed in CONTRIBUTING.md; the plan is in
+Version 0.4.0, a preview (`CHANGELOG.md`): milestones 0 to 3 and 5 – core, terminal interface, bank, API, web app and
+synchronisation –, receipts, a server for several people and `spezado tray` with autostart, on librotenado, kernoid and
+aktujo. The crates and what goes where are listed in CONTRIBUTING.md; the plan is in
 [docs/spec.md](docs/spec.md). Releases: a tag `v*` runs `.github/workflows/release.yml` – binaries with the web app
 embedded for Linux, macOS and Windows, published as a pre-release with the notes of `CHANGELOG.md`.
 
@@ -57,6 +57,9 @@ terminal, the web app, the command line and the API.
   date. The web app is embedded from
   `web/dist` (rust-embed, a strict Content-Security-Policy, any other path is the app); without a build the API is
   served alone.
+  `server.rs`: `serve --server`, people instead of devices – sign-in by `kernoid-auth`, `asks` says for every route which
+  right it takes (a route not named is closed: name new ones there), `WHO` carries the person to `Api::run`, which has the
+  workspace act for them; `spezado-app/src/people.rs` keeps people and rights, the store who wrote what (`WrittenFor`).
 - `web/` – the web app: Svelte 5 + Vite without SvelteKit, TypeScript 6, pnpm, Node 26. `pnpm api` writes
   `src/lib/api-types.ts` from `api/openapi.json` (CI checks it is current), `pnpm check` (svelte-check, no
   warnings), `pnpm build` → `dist/`. Own small components (the account search is a WAI-ARIA combobox), texts in
