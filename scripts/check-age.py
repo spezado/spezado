@@ -28,7 +28,7 @@ SECURITY_FIXES: dict = {
     ("webpki-roots", "1.0.10"): "RUSTSEC-2026-0381",
 }
 # The protocol library and the foundation are ours, falkOSS's: they may be as young as they are.
-OWN = {"librotenado", "kernoid-base", "kernoid-blob", "kernoid-codec", "kernoid-config", "kernoid-crypt", "kernoid-db", "kernoid-http", "kernoid-relay", "kernoid-spaces"}
+OWN = {"aktujo-core", "aktujo-doc", "aktujo-extract", "aktujo-rules", "aktujo-scan", "aktujo-sdk", "librotenado", "kernoid-base", "kernoid-blob", "kernoid-codec", "kernoid-config", "kernoid-crypt", "kernoid-db", "kernoid-http", "kernoid-relay", "kernoid-search", "kernoid-spaces"}
 HEADERS = {"User-Agent": "spezado check-age (https://github.com/spezado/spezado)"}
 
 

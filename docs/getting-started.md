@@ -51,6 +51,6 @@ Then, in this order:
 1. **Opening balances** – what the bank account and the cash held on the first day ([The terminal](terminal.md):
    `o` on *Accounts*), so that bank statements close at the balance of the books.
 2. **Bank statements** – read the files your bank gives you; spezado proposes a booking for every entry.
-3. **Documents** – read e-invoices into booking proposals, file everything else with the booking it backs.
+3. **Documents** – read e-invoices, PDFs and photos of receipts into booking proposals; check what was read from a photo.
 4. **Reports** – the advance VAT returns when they fall due, the Anlage EÜR at the end of the year.
 5. **Review** – look at the review list now and then; it names what does not fit, in words.

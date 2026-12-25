@@ -363,6 +363,7 @@ pub fn serve(
             None => api.pairing_code(),
         };
         tokio::spawn(sync::every_minute(api.clone()));
+        tokio::spawn(records::read_receipts(api.clone()));
         let listener = tokio::net::TcpListener::bind(listen).await?;
         let address = listener.local_addr()?;
         let mut app = router(api.clone());

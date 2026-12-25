@@ -346,6 +346,21 @@ impl LawModule for Germany {
         Some((depreciation.and_then(in_chart), in_chart(disposal)?))
     }
 
+    fn keep_until(&self, kind: librotenado::DocumentKind, date: Date) -> Option<Date> {
+        use librotenado::DocumentKind::{
+            Acknowledgement, BankStatement, CreditNote, Invoice, Notice, Receipt, Unknown,
+        };
+        // Documents a booking rests on eight years, others that matter for tax six (§ 147 Abs. 3 AO), from the end of the
+        // year they are of (Abs. 4). It does not end while the tax may still be assessed (Abs. 3 Satz 5): a day to keep
+        // them until at least, not one to delete them on.
+        let years = match kind {
+            Invoice | CreditNote | Receipt | BankStatement => 8,
+            Acknowledgement | Notice => 6,
+            Unknown => return None,
+        };
+        Date::new(date.year() + years, 12, 31)
+    }
+
     fn standard_accounts(&self, national: &ChartTranslation) -> Option<StandardAccounts> {
         let column = match national.chart.as_str() {
             "de-skr03" => 1,

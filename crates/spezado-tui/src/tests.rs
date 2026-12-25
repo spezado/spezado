@@ -198,6 +198,38 @@ fn an_e_invoice_is_read_into_a_proposal_and_booked() {
 }
 
 #[test]
+fn a_photo_of_a_receipt_is_proposed_booked_and_found() {
+    let scratch = Scratch::new("receipt");
+    let mut workspace =
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+    let mut app = App::new(&mut workspace, Lang::De);
+    set_up(&mut app);
+    press(&mut app, KeyCode::Char('4'));
+    press(&mut app, KeyCode::Char('i'));
+    type_in(&mut app, concat!(env!("CARGO_MANIFEST_DIR"), "/../spezado-receipts/tests/data/receipt.jpg"));
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Enter);
+    }
+    let shown = screen(&app);
+    assert!(shown.contains("04.11.2026") && shown.contains("Sonnenkorn") && shown.contains("Aus dem Text"), "{shown}");
+    for _ in 0..4 {
+        press(&mut app, KeyCode::Enter);
+    }
+    assert!(matches!(app.mode, Mode::Normal), "{:?}", app.status);
+    let postings = app.view.journal[0].booking.postings.iter().map(|p| p.amount.base_units());
+    assert_eq!(postings.collect::<Vec<_>>(), [328, 62, 793, 56, -1_239]);
+    for (words, count) in [("currywurst", 0), ("laugenbrezel", 1)] {
+        press(&mut app, KeyCode::Char('/'));
+        for _ in 0..12 {
+            press(&mut app, KeyCode::Backspace);
+        }
+        type_in(&mut app, words);
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.view.listed.len(), count, "{words}: {:?}", app.status);
+    }
+}
+
+#[test]
 fn contacts_are_kept_and_changed() {
     let scratch = Scratch::new("contacts");
     let mut workspace =

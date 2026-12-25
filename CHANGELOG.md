@@ -13,6 +13,12 @@
   `/sync/recover`, `key`, `rejected`). What fails for one set of books no longer keeps the others from synchronising.
   The relay reads the names devices join with, and does not know the day of `--until`: a device that manages the books
   removes the invited one at its next synchronisation after it.
+- **Receipts are read**, on [aktujo](https://aktujo.dev): a photo or a PDF without an e-invoice is read by its text, by OCR
+  on the device if need be, and becomes a booking proposal – issuer, date, total, divided by the rates of VAT it shows,
+  on the account of the last booking with the same issuer –, to be checked; the account can be changed. Documents are
+  found by the words in them (`/` in the terminal, a search field in the web app, `search` in the API) and show how long
+  they must be kept at least (§ 147 AO); in the archive they are locked. API: `reading` in a document read, `account` on
+  recording it, `keep_until`.
 - Serving, TLS, tokens, QR codes and ZIP files are kernoid's, too: `serve --listen` speaks HTTP/2, bounds what one address
   may ask, and a new certificate holds for 20 years; paired devices and certificates made before stay valid.
 - The container image runs `spezado serve`; `deploy/compose.yaml` starts kernoid's relay.

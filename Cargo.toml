@@ -26,11 +26,15 @@ kernoid-db = "=0.10.0"
 kernoid-http = "=0.10.0"
 kernoid-relay = { version = "=0.10.0", default-features = false, features = ["sqlite"] }
 kernoid-spaces = { version = "=0.10.0", default-features = false }
+# Receipts (MIT): the archive, text and OCR, recognising, search, locks.
+aktujo-rules = "=0.6.0"
+aktujo-sdk = { version = "=0.6.0", default-features = false, features = ["ocr"] }
 spezado-api = { path = "crates/spezado-api" }
 spezado-app = { path = "crates/spezado-app" }
 spezado-core = { path = "crates/spezado-core" }
 spezado-law = { path = "crates/spezado-law" }
 spezado-law-de = { path = "crates/spezado-law-de" }
+spezado-receipts = { path = "crates/spezado-receipts" }
 spezado-store = { path = "crates/spezado-store" }
 spezado-test-relay = { path = "crates/spezado-test-relay" }
 spezado-tui = { path = "crates/spezado-tui" }
@@ -41,6 +45,26 @@ missing_debug_implementations = "warn"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Reading a picture takes a minute without: OCR in tests and debug builds is optimised, as in aktujo.
+[profile.dev.package.aktujo-extract]
+opt-level = 3
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.tract-core]
+opt-level = 3
+[profile.dev.package.tract-data]
+opt-level = 3
+[profile.dev.package.tract-hir]
+opt-level = 3
+[profile.dev.package.tract-linalg]
+opt-level = 3
+[profile.dev.package.tract-nnef]
+opt-level = 3
+[profile.dev.package.tract-onnx]
+opt-level = 3
+[profile.dev.package.tract-onnx-opl]
+opt-level = 3
 
 # Until librotenado 0.25 and the kernoid after 0.10.0 are published: the checkouts beside this one. To be removed, and the
 # versions above raised, before this is pushed.
@@ -54,4 +78,5 @@ kernoid-crypt = { path = "../../../../../build/wt-spezado/kernoid/kit/crypt" }
 kernoid-db = { path = "../../../../../build/wt-spezado/kernoid/kit/db" }
 kernoid-http = { path = "../../../../../build/wt-spezado/kernoid/kit/http" }
 kernoid-relay = { path = "../../../../../build/wt-spezado/kernoid/crates/kernoid-relay" }
+kernoid-search = { path = "../../../../../build/wt-spezado/kernoid/kit/search" }
 kernoid-spaces = { path = "../../../../../build/wt-spezado/kernoid/kit/spaces" }

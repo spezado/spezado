@@ -366,6 +366,26 @@ async fn documents_and_the_bank_through_the_api() {
     let journal = get(format!("{base}/journal?year=2026")).await.1;
     assert!(journal.as_array().unwrap().iter().any(|e| e["documents"] == json!([id])));
 
+    // A photo of a receipt: read, proposed with its two rates of VAT, booked on another account, found by a word in it.
+    let receipt = fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../spezado-receipts/tests/data/receipt.jpg")).unwrap();
+    let (_, read) = upload(&app, &format!("{base}/documents?name=bon.jpg&payment=cash"), &token, &receipt).await;
+    assert_eq!(read["reading"]["total"]["value"], "12.39", "{read}");
+    assert_eq!((&read["document"]["date"], &read["reading"]["vat_read"]), (&json!("2026-11-04"), &json!(true)));
+    let record = json!({"book": true, "account": "4930"});
+    let pending = read["pending"].as_str().unwrap();
+    assert_eq!(post(format!("{base}/documents/pending/{pending}"), record).await.0, StatusCode::OK);
+    let journal = get(format!("{base}/journal?year=2026")).await.1;
+    let booked =
+        journal.as_array().unwrap().iter().find(|e| e["documents"] == json!([read["document"]["id"]])).unwrap();
+    let lines: Vec<_> =
+        booked["postings"].as_array().unwrap().iter().map(|p| (&p["number"], &p["amount"]["value"])).collect();
+    let expected = [("4930", "3.28"), ("1576", "0.62"), ("4930", "7.93"), ("1571", "0.56"), ("1000", "-12.39")];
+    assert_eq!(lines, expected.map(|(n, v)| (json!(n), json!(v))).iter().map(|(n, v)| (n, v)).collect::<Vec<_>>());
+    let found = get(format!("{base}/documents?search=laugenbrezel")).await.1;
+    assert_eq!(found.as_array().map(Vec::len), Some(1));
+    assert_eq!((&found[0]["name"], &found[0]["keep_until"]), (&json!("bon.jpg"), &json!("2034-12-31")));
+    assert_eq!(get(format!("{base}/documents?search=currywurst")).await.1, json!([]));
+
     // The data transfer of the GoBD as a ZIP file.
     let (status, kind, zip) = download(&app, &format!("{base}/gobd?from=2026-01-01&to=2026-12-31"), &token).await;
     assert_eq!((status, kind.as_str()), (StatusCode::OK, "application/zip"));

@@ -457,6 +457,8 @@ pub struct DocumentView {
     pub party_name: Option<String>,
     /// The identity of the contact the other party is, once known.
     pub contact: Option<String>,
+    /// The last day the law wants it kept, at least, `YYYY-MM-DD`.
+    pub keep_until: Option<String>,
 }
 
 /// The contact the other party of an invoice is.
@@ -477,15 +479,28 @@ pub struct BookingView {
     pub postings: Vec<PostingView>,
 }
 
-/// A file read as a document: waiting to be recorded, with a proposal if it is an e-invoice.
+/// What was read from the text of a receipt.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct Reading {
+    /// Who wrote it.
+    pub issuer: Option<String>,
+    /// The total.
+    pub total: Option<Amount>,
+    /// Whether it shows how the total divides by rates of VAT; if not, the proposal is without VAT.
+    pub vat_read: bool,
+}
+
+/// A file read as a document: waiting to be recorded, with a booking proposal if one could be made.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ReadDocument {
     /// What to name when recording it, within the hour.
     pub pending: String,
     /// The document.
     pub document: DocumentView,
-    /// The booking proposed from an e-invoice.
+    /// The booking proposed.
     pub proposal: Option<BookingView>,
+    /// What the text of a photo or a PDF without an e-invoice said; then the proposal rests on it and is to be checked.
+    pub reading: Option<Reading>,
     /// Why an XML file was not read as an e-invoice.
     pub not_an_invoice: Option<String>,
     /// The contacts the other party of an e-invoice may be, the most certain first; the first is named already.
@@ -503,6 +518,10 @@ pub struct Record {
     pub date: Option<String>,
     /// The booking's text.
     pub text: Option<String>,
+    /// For a receipt read from its text: the account of expense to book on instead of the one proposed, by number or
+    /// identity.
+    #[serde(default)]
+    pub account: Option<String>,
     /// The contact of the other party of an e-invoice: a contact's identity, `new` to keep the new contact, empty
     /// for none; left out, the first suggestion stays.
     #[serde(default)]

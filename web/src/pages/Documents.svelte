@@ -3,6 +3,7 @@
      the documents recorded, each with its original. -->
 <script lang="ts">
   import { api, download, problem, upload, type Schemas } from "../lib/api";
+  import AccountPicker from "../lib/AccountPicker.svelte";
   import { amount, date, today } from "../lib/format";
   import { app, go, t } from "../lib/state.svelte";
 
@@ -14,6 +15,10 @@
   let read = $state<Schemas["ReadDocument"] | null>(null);
   let booking = $state({ date: today(), text: "" });
   let contact = $state("");
+  let account = $state("");
+  let accounts = $state<Schemas["AccountView"][]>([]);
+  let typed = $state("");
+  let search = $state("");
   let failure = $state<string | null>(null);
   let message = $state<string | null>(null);
 
@@ -21,8 +26,14 @@
     const books = app.books;
     void app.version;
     if (!books) return;
-    api.GET("/api/v1/books/{books}/documents", { params: { path: { books } } }).then(({ data }) => (documents = data ?? []));
+    api.GET("/api/v1/books/{books}/documents", { params: { path: { books }, query: { search: search || undefined } } }).then(({ data }) => (documents = data ?? []));
     api.GET("/api/v1/books/{books}/contacts", { params: { path: { books } } }).then(({ data }) => (contacts = data ?? []));
+  });
+
+  $effect(() => {
+    const [books, lang] = [app.books, app.lang];
+    if (!books) return;
+    api.GET("/api/v1/books/{books}/accounts", { params: { path: { books }, query: { lang } } }).then(({ data }) => (accounts = data ?? []));
   });
 
   async function submit(event: SubmitEvent) {
@@ -34,7 +45,9 @@
     const result = await upload<Schemas["ReadDocument"]>(`/api/v1/books/${app.books}/documents?${query}`, file);
     read = result.data;
     failure = result.failure;
-    if (read) booking = { date: today(), text: read.proposal?.text ?? read.document.name ?? "" };
+    // A receipt was paid the day it was written; when an invoice was, a person says.
+    account = read?.reading ? (read.proposal?.postings[0]?.number ?? "") : "";
+    if (read) booking = { date: read.reading ? read.document.date : today(), text: read.proposal?.text ?? read.document.name ?? "" };
     contact = read?.contacts[0]?.party ?? (read?.new_contact ? "new" : "");
   }
 
@@ -54,7 +67,7 @@
     if (!app.books || !read) return;
     const { error, response } = await api.POST("/api/v1/books/{books}/documents/pending/{pending}", {
       params: { path: { books: app.books, pending: read.pending } },
-      body: { book, date: booking.date, text: booking.text, contact: read.new_contact ? contact : null },
+      body: { book, date: booking.date, text: booking.text, contact: read.new_contact ? contact : null, account: book && read.reading ? account : null },
     });
     if (!response.ok) return void (failure = problem(error, response));
     message = book ? t("booked") : t("filed");
@@ -92,9 +105,13 @@
           </select>
         </label>
       {/if}
+      {#if read.reading && read.proposal}
+        <p role="status">{t("checkReading")}{read.reading.vat_read ? "" : ` ${t("vatNotRead")}`}</p>
+      {/if}
       {#if read.proposal}
         <label>{t("date")} <input type="date" bind:value={booking.date} /></label>
         <label>{t("text")} <input bind:value={booking.text} /></label>
+        {#if read.reading}<AccountPicker {accounts} bind:value={account} label={t("account")} />{/if}
         <table>
           <tbody>
             {#each read.proposal.postings as posting, i (i)}
@@ -119,11 +136,16 @@
     </div>
   {/if}
 
+  <form class="row-actions" role="search" onsubmit={(event) => { event.preventDefault(); search = typed.trim(); }}>
+    <label>{t("searchDocuments")} <input type="search" bind:value={typed} oninput={() => { if (!typed) search = ""; }} /></label>
+    <button type="submit" class="quiet">{t("find")}</button>
+  </form>
+
   {#if documents.length === 0}
-    <p class="muted">{t("noDocuments")}</p>
+    <p class="muted">{t(search ? "nothingFound" : "noDocuments")}</p>
   {:else}
     <table class="wide">
-      <thead><tr><th>{t("date")}</th><th>{t("number")}</th><th class="number">{t("amount")}</th><th>{t("kind")}</th><th>{t("documentContact")}</th><th>{t("file")}</th></tr></thead>
+      <thead><tr><th>{t("date")}</th><th>{t("number")}</th><th class="number">{t("amount")}</th><th>{t("kind")}</th><th>{t("documentContact")}</th><th>{t("keepUntil")}</th><th>{t("file")}</th></tr></thead>
       <tbody>
         {#each documents as document (document.id)}
           <tr>
@@ -139,6 +161,7 @@
                 </select>
               {/if}
             </td>
+            <td class="muted">{document.keep_until ? date(document.keep_until, app.lang) : ""}</td>
             <td>
               <button class="quiet" onclick={async () => (failure = await download(`/api/v1/books/${app.books}/documents/${document.id}/original`, document.name ?? document.id))}>
                 {document.name ?? t("original")}

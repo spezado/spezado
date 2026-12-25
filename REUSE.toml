@@ -29,6 +29,13 @@ precedence = "override"
 SPDX-FileCopyrightText = "falkOSS – Falcon Lake Open Source Software gUG (haftungsbeschränkt) i. G. and the spezado contributors"
 SPDX-License-Identifier = "MIT"
 
+# Kinds of documents from aktujo's catalogue (github.com/aktujo/catalog): invoice and receipt, unchanged.
+[[annotations]]
+path = ["crates/spezado-receipts/src/kinds.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "falkOSS – Falcon Lake Open Source Software gUG (haftungsbeschränkt) i. G. and the aktujo contributors"
+SPDX-License-Identifier = "MIT"
+
 # Copies of the brand's artwork from spezado/brand – to be passed on unchanged; name and brand are falkOSS's.
 [[annotations]]
 path = ["brand/svg/**", "brand/png/**", "brand/web/**", "docs/assets/*.svg", "docs/assets/favicon.ico", "web/public/*.svg"]
