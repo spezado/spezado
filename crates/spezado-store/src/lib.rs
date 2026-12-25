@@ -11,7 +11,6 @@
 //! nothing about accounting.
 
 mod folder;
-mod gate;
 mod sharing;
 
 use std::{
@@ -42,7 +41,6 @@ use librotenado::{BooksId, ContentHash, Date, EventHash, EventSet};
 use serde::{Deserialize, Serialize};
 
 use folder::{DATABASE, ORIGINALS};
-use gate::Gate;
 
 pub use folder::KeyPlace;
 pub use kernoid_crypt::RecoveryCode;
@@ -148,7 +146,6 @@ pub(crate) struct Kept {
 /// The store of a workspace.
 pub struct Store {
     pub(crate) streams: Streams<Database>,
-    pub(crate) gate: Arc<Gate>,
     pub(crate) books: BTreeMap<BooksId, Kept>,
     device: DeviceId,
     key: KeyPlace,
@@ -199,12 +196,11 @@ impl Store {
              ) STRICT;",
         )?;
         database.connection().execute("DELETE FROM spezado_staged WHERE at < ?1", [now_s() - STAGED])?;
-        let gate = Arc::new(Gate::new());
         let blobs = Arc::new(FolderBlobs::open(&directory.join(ORIGINALS))?);
-        let streams = Streams::with_transport(DOMAIN, info.device.clone(), database, gate.clone()).with_blobs(blobs);
+        // Booking never waits for the network: what was written goes with the next synchronisation.
+        let streams = Streams::open(DOMAIN, info.device.clone(), database).with_blobs(blobs).sending_at_sync();
         let mut store = Store {
             streams,
-            gate,
             books: BTreeMap::new(),
             device: info.device,
             key: info.key_in,
@@ -330,7 +326,7 @@ impl Store {
         let roster = self.streams.roster(&kept.space)?;
         let own = devices_ever(&roster);
         for parts in &kept.imported {
-            let bundle = self.gate.with(|| self.streams.original(&kept.space, &kept.stream, parts))?;
+            let bundle = self.streams.original(&kept.space, &kept.stream, parts)?;
             for line in bundle.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
                 if Event::read(line).is_ok_and(|event| !own.contains(event.device())) {
                     let _ = set.receive(line);
@@ -474,7 +470,7 @@ impl Store {
             None => {
                 let found = self.books.values().find_map(|kept| Some((kept, kept.originals.get(hash)?)));
                 let Some((kept, parts)) = found else { return Ok(None) };
-                self.gate.with(|| self.streams.original(&kept.space, &kept.stream, parts))?
+                self.streams.original(&kept.space, &kept.stream, parts)?
             }
         };
         if ContentHash::of(&bytes) != *hash {
