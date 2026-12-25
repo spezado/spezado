@@ -50,6 +50,7 @@ fn main() {
 fn run(cli: &Cli, directory: PathBuf) -> Result<()> {
     start::ensure_workspace(&directory)?;
     let workspace = Workspace::open(&directory).with_context(|| directory.display().to_string())?;
+    start::tell_moved(&workspace);
     let pairing = start::pairing_code_given()?;
     let again = autostart::launcher(cli.dir.as_deref(), cli.port)?;
     tray::run(workspace, std::net::SocketAddr::from(([127, 0, 0, 1], cli.port)), pairing, again)

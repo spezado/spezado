@@ -167,7 +167,7 @@ texts! {
     Relay => "Relay", "Relay";
     DeviceName => "Name of this device", "Name dieses Geräts";
     RecoveryCode => "Recovery code", "Wiederherstellungscode";
-    RecoveryHelp => "Write it down and keep it safe: it brings the books back if every device is lost. It is shown only now.", "Aufschreiben und sicher aufbewahren: Er holt die Bücher zurück, wenn alle Geräte verloren sind. Er wird nur jetzt gezeigt.";
+    RecoveryHelp => "The space of the books and the code: write both down and keep them safe – they bring the books back if every device is lost. The code is shown only now.", "Der Space der Bücher und der Code: beides aufschreiben und sicher aufbewahren – sie holen die Bücher zurück, wenn alle Geräte verloren sind. Der Code wird nur jetzt gezeigt.";
     Invitation => "Invitation", "Einladung";
     InvitationHelp => "On the other device: spezado sync join <invitation>, or in the web app when setting up. Then y here.", "Auf dem anderen Gerät: spezado sync join <Einladung> oder in der Web-App beim Einrichten. Danach hier y.";
     Deadlines => "Change deadlines", "Fristen ändern";

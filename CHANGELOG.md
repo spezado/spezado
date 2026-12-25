@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **spezado stands on [kernoid](https://kernoid.dev)** for everything that is not accounting: encrypted spaces, their
+  relay and storage. The workspace is encrypted on the device – the database with SQLCipher, each original with a key
+  of its own, the key in the key store of the system. A workspace of 0.3 is taken over when it is first opened, every
+  event with its hash; the device writes on under a new name, the old files stay in `before-0.4`, unencrypted, to be
+  removed by hand ([Synchronisation](docs/sync.md)).
+- **Synchronisation through `kernoid-relay`** instead of `spezado relay`, which is gone: books synchronised before are
+  shared anew. `spezado sync start --key` for relays that ask for one; it shows the space of the books, which
+  `spezado sync recover` takes instead of `--books` (API: `space` in the answer of `/sync/start` and in
+  `/sync/recover`, `key`, `rejected`). What fails for one set of books no longer keeps the others from synchronising.
+  The relay reads the names devices join with, and does not know the day of `--until`: a device that manages the books
+  removes the invited one at its next synchronisation after it.
+- The container image runs `spezado serve`; `deploy/compose.yaml` starts kernoid's relay.
+
 - **Payroll and taxes in the web app and the terminal:** the pages *Payroll* (employees, payslips computed and booked,
   corrections, Beitragsnachweis, Lohnsteuerbescheinigung) and *Taxes* (what the books do not hold of the taxes on
   profit and income tax; the capital accounts of partners, opened for the E-Bilanz), the terminal's tab `0`
@@ -65,8 +78,7 @@
 - **Bookings in one balance sheet only** (`basis` of a booking in lines, API) and the **reconciliation to the tax
   balance sheet** with the balance sheet.
 - **Access for a time:** `spezado sync invite --until`, and `until` in the API; a device that may manage the books
-  removes members whose time ran out. Names of devices are sealed from the relay, and envelopes padded; the relay
-  serves a member up to its last day.
+  removes members whose time ran out.
 - **A financial year from the middle of a month:** `--year-start-day`.
 - **Payments for third parties** of an XRechnung booked on transit items (SKR 03 1590, SKR 04 1370).
 - Public holidays checked against the law of every state; Berlin's 17 June 2028 added.
@@ -103,8 +115,7 @@
   a correction once one was submitted, outdated when the books change –, submitted through the adapter of their
   country, also as a test, and asked about; what the authority returns becomes a document. In the terminal, the web
   app, the API and with `spezado filing` and `spezado adapter`. There is no adapter for ELSTER yet (**OPEN**).
-- **A container image** for servers with every release, `ghcr.io/spezado/spezado` for Linux on amd64 and arm64: it
-  runs the relay unless told otherwise; `deploy/compose.yaml` starts one behind a reverse proxy.
+- **A container image** for servers with every release, `ghcr.io/spezado/spezado` for Linux on amd64 and arm64.
 - The documentation at spezado.dev is built with Jekyll and Just the Docs, as falkOSS projects build theirs; the
   addresses stay, the old introduction forwards.
 - Data follows librotenado 0.15.0, from crates.io instead of its repository.

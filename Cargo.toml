@@ -4,7 +4,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.94"
 license = "AGPL-3.0-or-later"
@@ -15,14 +15,23 @@ publish = false
 # Each crate names its other dependencies with exact versions, each the newest that is at least 14 days old
 # (scripts/check-age.py); a fix for a security advisory may be younger.
 # The protocol (MIT, its reference data CC BY 4.0).
-librotenado = "=0.24.1"
+librotenado = "=0.25.0"
+# The foundation (MIT): encrypted spaces and their store, codecs, keys, HTTP and TLS – and its relay for the tests (AGPL).
+kernoid-base = "=0.10.0"
+kernoid-blob = "=0.10.0"
+kernoid-codec = "=0.10.0"
+kernoid-crypt = { version = "=0.10.0", default-features = false }
+kernoid-db = "=0.10.0"
+kernoid-http = "=0.10.0"
+kernoid-relay = { version = "=0.10.0", default-features = false, features = ["sqlite"] }
+kernoid-spaces = { version = "=0.10.0", default-features = false }
 spezado-api = { path = "crates/spezado-api" }
 spezado-app = { path = "crates/spezado-app" }
 spezado-core = { path = "crates/spezado-core" }
 spezado-law = { path = "crates/spezado-law" }
 spezado-law-de = { path = "crates/spezado-law-de" }
-spezado-relay = { path = "crates/spezado-relay" }
 spezado-store = { path = "crates/spezado-store" }
+spezado-test-relay = { path = "crates/spezado-test-relay" }
 spezado-tui = { path = "crates/spezado-tui" }
 
 [workspace.lints.rust]
@@ -32,6 +41,15 @@ missing_debug_implementations = "warn"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 
-
-
-
+# Until librotenado 0.25 and the kernoid after 0.10.0 are published: the checkouts beside this one. To be removed, and the
+# versions above raised, before this is pushed.
+[patch.crates-io]
+librotenado = { path = "../../librotenado/librotenado/crates/librotenado" }
+kernoid-base = { path = "../../../../../build/wt-spezado/kernoid/kit/base" }
+kernoid-blob = { path = "../../../../../build/wt-spezado/kernoid/kit/blob" }
+kernoid-codec = { path = "../../../../../build/wt-spezado/kernoid/kit/codec" }
+kernoid-crypt = { path = "../../../../../build/wt-spezado/kernoid/kit/crypt" }
+kernoid-db = { path = "../../../../../build/wt-spezado/kernoid/kit/db" }
+kernoid-http = { path = "../../../../../build/wt-spezado/kernoid/kit/http" }
+kernoid-relay = { path = "../../../../../build/wt-spezado/kernoid/crates/kernoid-relay" }
+kernoid-spaces = { path = "../../../../../build/wt-spezado/kernoid/kit/spaces" }

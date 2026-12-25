@@ -6,10 +6,13 @@ nav_order: 8
 # Synchronisation
 
 A set of books starts on one device. Through a **relay** it reaches the person's other devices – end-to-end
-encrypted after [librotenado 0006](https://librotenado.dev/spec/0006-encryption.html): every device encrypts what it
-sends with the key of the books, which only the devices of the books hold. The relay stores and passes on what it
-cannot read. It sees which books it holds, which device sends when and how much, and the names of the devices –
-not the books.
+encrypted. Each set of books is a *space* of [kernoid](https://kernoid.dev)'s: every device encrypts what it writes with
+the keys of the space, which only its devices hold; the relay stores and passes on what it cannot read. The protocol is
+kernoid's [KPR 0012](https://github.com/kernoid/kernoid/blob/main/kpr/0012-streams.md), the relay its program; what is
+in the books is [librotenado](https://librotenado.dev)'s.
+
+The relay sees which spaces it holds, which device sends when and how much, which devices there are, what each may do,
+and **the name a device joined with** – not the books. Choose a name you do not mind it reading.
 
 Books are shared the same way with other people – a tax adviser who reads, a bookkeeper who books –, each with
 what they may do.
@@ -19,12 +22,13 @@ what they may do.
 On the device that holds the books:
 
 ```sh
-spezado sync start https://relay.example.org --name Laptop
+spezado sync start https://relay.example.org/relay/spezado --name Laptop
 ```
 
-spezado founds the books' member list on the relay – this device and a **recovery code** – and sends every event
-and original. It prints the recovery code once: 53 characters in groups of four. **Write it down and keep it safe.**
-If every device is lost, it brings the books back to a new one; without it and without a device, the books are lost.
+A relay may ask for a key before it takes something new: `--key`. spezado sends every event and original, encrypted, and
+prints the **space** of the books and their **recovery code**. **Write both down and keep them safe.** If every device
+is lost, they bring the books back to a new one; without them and without a device, the books are lost. The code is shown
+this once.
 In the terminal it is `y` on *Overview*, in the web app the panel *Synchronisation* on the overview.
 
 ## Another device
@@ -33,14 +37,14 @@ On the device that holds the books, make an invitation – good for a day:
 
 ```sh
 spezado sync invite
-# https://relay.example.org#join=01a1….rm-H3_gG…
+# https://relay.example.org/relay/spezado#streams=01a1…
 ```
 
 On the new device – a workspace of its own, with a device name the books do not have yet:
 
 ```sh
 spezado init --device phone
-spezado sync join 'https://relay.example.org#join=01a1…' --name Phone
+spezado sync join 'https://relay.example.org/relay/spezado#streams=01a1…' --name Phone
 ```
 
 The next synchronisation on the first device adds it – it checks that the request was made with its invitation –,
@@ -67,8 +71,8 @@ spezado sync invite --rights read      # for the tax adviser
 spezado sync invite --rights read --until 2027-03-31   # an auditor, for the time of the audit
 ```
 
-With `--until`, the relay serves the device up to that day; at the next synchronisation after it, a device that may
-manage the books removes it, and the key changes (librotenado 0006).
+With `--until`, a device that may manage the books removes the invited one at its next synchronisation after that day, and
+the keys change. The relay does not know the day: until a managing device synchronises, access goes on.
 
 The web app offers the same when inviting and shows what every device may do.
 
@@ -78,16 +82,20 @@ The web app offers the same when inviting and shows what every device may do.
 spezado sync remove Steuerberaterin    # by name or device name
 ```
 
-Names of devices are encrypted with the key of the books, so that the relay does not read them, and what travels is
-padded to steps of size. The books get a new key, which the device removed does not receive: nothing written afterwards reaches it. What it
-has read, it may have kept – removing protects the future, not the past. In the web app, every device but this one
+The books get new keys, which the device removed does not receive: nothing written afterwards reaches it. What it has read,
+it may have kept – removing protects the future, not the past. In the web app, every device but this one
 has *remove*.
 
 ## Where the keys are
 
-Each device keeps its key of the books in the key store of the system – the macOS keychain, the Windows credential
-manager, the Secret Service on Linux. Where there is none – a server, a container –, or with `SPEZADO_KEYCHAIN=0`, it
-stays in the workspace; `spezado sync start` says which. Protect the workspace's folder then.
+The workspace on each device is encrypted: its database with SQLCipher, the originals each with a key of its own. The
+key of the database is in the key store of the system – the macOS keychain, the Windows credential manager, the Secret
+Service on Linux. Where there is none – a server, a container –, or with `SPEZADO_KEYCHAIN=0` when the workspace is made,
+it is a file in the workspace, `workspace.key`, and whoever has the folder can read the books; `spezado sync start` says
+which. Protect the workspace's folder then.
+
+**A backup** of the folder alone cannot be read when the key is in the key store. Export the books (`spezado export`) or
+keep them synchronised with a second device or a relay, with the recovery code on paper.
 
 ## Recovery
 
@@ -95,37 +103,50 @@ When no device is left:
 
 ```sh
 spezado init --device tablet
-spezado --books 01a1… sync recover https://relay.example.org WFXE-TNQP-…
+spezado sync recover https://relay.example.org/relay/spezado 01a1… WFXE-TNQP-…
 ```
 
-The recovery code adds the new device to the books, which then receives everything. Keep the identity of the books
-with the code – `spezado books` shows it.
+After the relay come the space and the recovery code, as starting to synchronise showed them. The new device is added to
+the books and receives everything.
+
+## Coming from version 0.3
+
+A workspace of an earlier version is taken over when 0.4 first opens it. Every event keeps its content and its hash;
+from then on the device writes under a new name (`laptop` → `laptop-2`), and invoices get a series of their own for it.
+The old files are moved to `before-0.4` in the workspace, **unencrypted**: remove them once you have seen that your books
+are complete.
+
+Relays of `spezado relay` are not used any more, and synchronised books are on each device alone after the update. On
+one device, start again with `spezado sync start`; join the others by invitation. A device that has the same books joins
+them as long as it wrote nothing in them since the update – what only it had goes along.
 
 ## Running a relay
 
-A relay is the same program:
+The relay is kernoid's, a program of its own for anyone's spaces
+([A relay by itself](https://kernoid.dev/relay/)). The spaces of spezado have the scheme `spezado`:
 
 ```sh
-spezado relay --data /var/lib/spezado-relay --listen 127.0.0.1:8049
+cargo install kernoid-relay --locked --no-default-features --features program
+kernoid-relay --data relay-data --domain spezado serve
+kernoid-relay --data relay-data keys add "Ada"        # a key to found spaces with: spezado sync start --key …
 ```
 
-Or as a container – every release after 0.3.0 is also an image for Linux on amd64 and arm64,
-`ghcr.io/spezado/spezado`, which runs the relay unless told otherwise. With
-[deploy/compose.yaml](https://github.com/spezado/spezado/blob/main/deploy/compose.yaml) next to you and the version
-of a release:
+Or as a container, with [deploy/compose.yaml](https://github.com/spezado/spezado/blob/main/deploy/compose.yaml) next to
+you:
 
 ```sh
-SPEZADO_VERSION=0.4.0 docker compose up -d   # the version of the release to run
+docker compose up -d
+docker compose exec relay kernoid-relay keys add "Ada"
 ```
 
-It speaks HTTP and is meant to run behind a reverse proxy that speaks TLS, at the root of its address. With
+It listens on `127.0.0.1:8480` and is meant to run behind a reverse proxy that speaks TLS. With
 [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy), which fetches certificates by itself:
 
 ```text
 relay.example.org {
-    reverse_proxy 127.0.0.1:8049
+    reverse_proxy 127.0.0.1:8480
 }
 ```
 
-The relay keeps its data in one SQLite database. It accepts new books from anyone who founds them, and from then on
-only what their members sign; a request to join waits at most a day.
+The address to give spezado is then `https://relay.example.org/relay/spezado`. A
+[kernoid](https://kernoid.dev) with its service `relay` serves as well, its accounts founding the spaces.

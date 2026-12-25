@@ -629,7 +629,7 @@ impl App<'_> {
             }
             KeyCode::Char('v') if self.tab == Tab::Overview && self.view.relay.is_some() => {
                 let Some(books) = self.books.clone() else { return };
-                match self.workspace.invite(&books, librotenado::Rights::Manage, None) {
+                match self.workspace.invite(&books, spezado_app::Rights::Manage, None) {
                     Ok(invitation) => {
                         let lines = vec![invitation, String::new(), self.t(Text::InvitationHelp).to_owned()];
                         self.mode = Mode::Notice(Text::Invitation, lines);
@@ -1085,8 +1085,9 @@ impl App<'_> {
                 let relay = form.field(Text::Relay).value.trim().to_owned();
                 let name = form.field(Text::DeviceName).value.trim().to_owned();
                 let name = (!name.is_empty()).then_some(name);
-                let code = self.workspace.start_sync(&books, &relay, name.as_deref()).map_err(|e| e.to_string())?;
-                let lines = vec![code.to_string(), String::new(), self.t(Text::RecoveryHelp).to_owned()];
+                let (space, code) =
+                    self.workspace.start_sync(&books, &relay, None, name.as_deref()).map_err(|e| e.to_string())?;
+                let lines = vec![space, code.to_string(), String::new(), self.t(Text::RecoveryHelp).to_owned()];
                 self.mode = Mode::Notice(Text::RecoveryCode, lines);
                 Ok(())
             }

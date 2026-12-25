@@ -7,7 +7,9 @@ use std::path::PathBuf;
 
 use librotenado::Money;
 use librotenado::{BooksId, Person};
-use spezado_app::{Customer, InvoiceFormat, InvoiceProfile, NewInvoice, NewLine, Party, Workspace, new_id};
+use spezado_app::{
+    Customer, InvoiceFormat, InvoiceProfile, KeyPlace, NewInvoice, NewLine, Party, Rights, Workspace, new_id,
+};
 
 const OCTOBER: &[u8] = include_bytes!("data/statement-001.08.xml");
 
@@ -28,27 +30,9 @@ impl Drop for Scratch {
     }
 }
 
-/// A relay on a free port of this machine, running until the test ends; its address.
-fn relay(scratch: &Scratch) -> String {
-    let relay = spezado_relay::Relay::open(&scratch.0).unwrap();
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap();
-    listener.set_nonblocking(true).unwrap();
-    std::thread::spawn(move || {
-        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
-        runtime.block_on(async move {
-            let listener = tokio::net::TcpListener::from_std(listener).unwrap();
-            axum::serve(listener, spezado_relay::router(relay)).await.unwrap();
-        });
-    });
-    format!("http://{address}")
-}
-
 /// A device whose keys stay in its workspace – tests leave the key store of the machine alone.
 fn device(scratch: &Scratch, name: &str) -> Workspace {
-    let mut workspace = Workspace::create(&scratch.0, name.parse().unwrap()).unwrap();
-    workspace.use_keychain(false);
-    workspace
+    Workspace::create_with(&scratch.0, name.parse().unwrap(), KeyPlace::Workspace).unwrap()
 }
 
 /// The hashes of all events of the books, for comparing devices.
@@ -58,14 +42,9 @@ fn events(workspace: &Workspace, books: &BooksId) -> Vec<String> {
 
 #[test]
 fn own_devices_share_books_through_a_relay() {
-    let (relay_dir, laptop_dir, phone_dir, tablet_dir, stranger_dir) = (
-        Scratch::new("relay"),
-        Scratch::new("laptop"),
-        Scratch::new("phone"),
-        Scratch::new("tablet"),
-        Scratch::new("stranger"),
-    );
-    let relay = relay(&relay_dir);
+    let (laptop_dir, phone_dir, tablet_dir, stranger_dir) =
+        (Scratch::new("laptop"), Scratch::new("phone"), Scratch::new("tablet"), Scratch::new("stranger"));
+    let relay = spezado_test_relay::start();
 
     // The laptop keeps books with a bank statement, and starts synchronising them.
     let mut laptop = device(&laptop_dir, "laptop");
@@ -130,18 +109,23 @@ fn own_devices_share_books_through_a_relay() {
         laptop.issue_invoice(&books, &ada, &invoice("2026-10-01")).unwrap().document.number.as_deref(),
         Some("RE-2026-001")
     );
-    let code = laptop.start_sync(&books, &relay, Some("Laptop")).unwrap();
-    assert_eq!(laptop.sync_key_store(&books).unwrap(), Some("workspace"));
-    assert!(laptop.start_sync(&books, &relay, None).is_err(), "only once");
+    let (space, code) = laptop.start_sync(&books, &relay, None, Some("Laptop")).unwrap();
+    assert_eq!(laptop.key_place(), KeyPlace::Workspace);
+    assert!(laptop.start_sync(&books, &relay, None, None).is_err(), "only once");
 
     // The phone joins by invitation: it waits until the laptop has added it, then receives everything.
-    let invitation = laptop.invite(&books, librotenado::Rights::Manage, None).unwrap();
+    let invitation = laptop.invite(&books, Rights::Manage, None).unwrap();
     let mut phone = device(&phone_dir, "phone");
     assert_eq!(phone.join(&invitation, Some("Phone")).unwrap(), books);
     assert!(phone.sync(&books).unwrap().waiting);
     // A stranger who guessed the books but has no invitation is not added.
     let mut stranger = device(&stranger_dir, "stranger");
-    let forged = format!("{relay}#join={books}.AAAAAAAAAAAAAAAAAAAAAA");
+    let mut parts: Vec<&str> = invitation.split('.').collect();
+    let secret = parts.len() - 3;
+    let guessed = "A".repeat(parts[secret].len());
+    parts[secret] = &guessed;
+    let forged = parts.join(".");
+    assert_ne!(forged, invitation);
     stranger.join(&forged, None).unwrap();
     let added = laptop.sync(&books).unwrap();
     assert_eq!((added.added, added.received), (vec!["Phone".to_owned()], 0), "its own envelopes are not received");
@@ -177,16 +161,16 @@ fn own_devices_share_books_through_a_relay() {
 
     // Every device lost: the recovery code brings the books to a new one.
     let mut tablet = device(&tablet_dir, "tablet");
-    tablet.recover(&relay, &books, &code, Some("Tablet")).unwrap();
+    tablet.recover(&relay, &space, &code, Some("Tablet")).unwrap();
     assert_eq!(events(&tablet, &books), events(&laptop, &books));
     assert_eq!(tablet.review(&books).unwrap(), laptop.review(&books).unwrap(), "{:?}", laptop.review(&books).unwrap());
 }
 
 #[test]
 fn books_are_shared_with_rights_and_members_removed() {
-    let (relay_dir, owner_dir, adviser_dir, bookkeeper_dir) =
-        (Scratch::new("relay2"), Scratch::new("owner"), Scratch::new("adviser"), Scratch::new("bookkeeper"));
-    let relay = relay(&relay_dir);
+    let (owner_dir, adviser_dir, bookkeeper_dir) =
+        (Scratch::new("owner"), Scratch::new("adviser"), Scratch::new("bookkeeper"));
+    let relay = spezado_test_relay::start();
     let mut owner = device(&owner_dir, "laptop");
     let ada: librotenado::PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
@@ -203,24 +187,24 @@ fn books_are_shared_with_rights_and_members_removed() {
         bank_accounts: vec![],
     };
     let books = owner.set_up(Party::Person(person), configuration).unwrap();
-    owner.start_sync(&books, &relay, Some("Laptop")).unwrap();
+    owner.start_sync(&books, &relay, None, Some("Laptop")).unwrap();
 
     // A tax adviser may read, a bookkeeper may write.
     let mut adviser = device(&adviser_dir, "adviser");
-    adviser.join(&owner.invite(&books, librotenado::Rights::Read, None).unwrap(), Some("Steuerberaterin")).unwrap();
+    adviser.join(&owner.invite(&books, Rights::Read, None).unwrap(), Some("Steuerberaterin")).unwrap();
     let mut bookkeeper = device(&bookkeeper_dir, "bookkeeper");
-    bookkeeper.join(&owner.invite(&books, librotenado::Rights::Write, None).unwrap(), Some("Buchhalter")).unwrap();
+    bookkeeper.join(&owner.invite(&books, Rights::Write, None).unwrap(), Some("Buchhalter")).unwrap();
     assert_eq!(owner.sync(&books).unwrap().added.len(), 2);
     adviser.sync(&books).unwrap();
     bookkeeper.sync(&books).unwrap();
-    assert_eq!(adviser.sync_rights(&books).unwrap(), Some(librotenado::Rights::Read));
+    assert_eq!(adviser.sync_rights(&books).unwrap(), Some(Rights::Read));
     let close = |to: &str| spezado_core::Command::Close {
         owner: ada.clone(),
         to: to.parse().unwrap(),
         software: Default::default(),
     };
     assert!(matches!(adviser.execute(&books, close("2026-01-31")), Err(spezado_app::AppError::ReadOnly(_))));
-    assert!(adviser.invite(&books, librotenado::Rights::Read, None).is_err(), "only who manages invites");
+    assert!(adviser.invite(&books, Rights::Read, None).is_err(), "only who manages invites");
     bookkeeper.execute(&books, close("2026-01-31")).unwrap();
     bookkeeper.sync(&books).unwrap();
     assert_eq!(owner.sync(&books).unwrap().received, 1);
@@ -229,7 +213,7 @@ fn books_are_shared_with_rights_and_members_removed() {
     let auditor_dir = Scratch::new("auditor");
     let mut auditor = device(&auditor_dir, "auditor");
     let ended = Some("2026-01-31".parse().unwrap());
-    auditor.join(&owner.invite(&books, librotenado::Rights::Read, ended).unwrap(), Some("Prüferin")).unwrap();
+    auditor.join(&owner.invite(&books, Rights::Read, ended).unwrap(), Some("Prüferin")).unwrap();
     let report = owner.sync(&books).unwrap();
     assert_eq!((report.added.len(), report.expired), (1, 1));
     assert!(owner.sync_members(&books).unwrap().iter().all(|m| m.name != "Prüferin"));
@@ -238,7 +222,7 @@ fn books_are_shared_with_rights_and_members_removed() {
     // A device removed before it ever synchronised learns it, too.
     let latecomer_dir = Scratch::new("latecomer");
     let mut latecomer = device(&latecomer_dir, "latecomer");
-    latecomer.join(&owner.invite(&books, librotenado::Rights::Read, None).unwrap(), Some("Aushilfe")).unwrap();
+    latecomer.join(&owner.invite(&books, Rights::Read, None).unwrap(), Some("Aushilfe")).unwrap();
     owner.sync(&books).unwrap();
     owner.remove_member(&books, "Aushilfe").unwrap();
     assert!(latecomer.sync(&books).is_err(), "removed, not waiting");
@@ -252,5 +236,56 @@ fn books_are_shared_with_rights_and_members_removed() {
     assert_eq!(bookkeeper.sync(&books).unwrap().received, 1, "the others read on with the new key");
     assert_eq!(events(&bookkeeper, &books), events(&owner, &books));
     let rights: Vec<_> = owner.sync_members(&books).unwrap().into_iter().map(|m| (m.name, m.rights)).collect();
-    assert!(rights.contains(&("Buchhalter".into(), librotenado::Rights::Write)), "{rights:?}");
+    assert!(rights.contains(&("Buchhalter".into(), Rights::Write)), "{rights:?}");
+}
+
+/// Books both devices have already, from before they were in a space – as after an update of two devices that were
+/// synchronised by spezado 0.3 –: one shares them, the other joins, and what only it had goes along.
+#[test]
+fn books_that_are_on_both_devices_already_are_joined() {
+    let (old_dir, one_dir, two_dir) = (Scratch::new("old"), Scratch::new("one"), Scratch::new("two"));
+    let mut old = device(&old_dir, "laptop");
+    let ada: librotenado::PartyId = new_id();
+    let configuration = serde_json::from_value(serde_json::json!({
+        "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",
+        "accounting": "de-cash-basis", "vat": {"scheme": "de-regular", "basis": "cash", "period": "quarter"},
+    }))
+    .unwrap();
+    let person = Person {
+        id: ada.clone(),
+        name: "Ada".into(),
+        tax_ids: vec![],
+        roles: vec![],
+        contact: None,
+        bank_accounts: vec![],
+    };
+    let books = old.set_up(Party::Person(person), configuration).unwrap();
+    let before = old.export(&books).unwrap();
+    let close = |to: &str| spezado_core::Command::Close {
+        owner: ada.clone(),
+        to: to.parse().unwrap(),
+        software: Default::default(),
+    };
+    old.execute(&books, close("2026-01-31")).unwrap();
+
+    let (mut one, mut two) = (device(&one_dir, "laptop-2"), device(&two_dir, "phone-2"));
+    one.import(&before).unwrap();
+    two.import(&old.export(&books).unwrap()).unwrap();
+    assert_eq!(two.import(&before).unwrap().1, 0, "nothing twice");
+    one.start_sync(&books, &spezado_test_relay::start(), None, None).unwrap();
+    two.join(&one.invite(&books, Rights::Manage, None).unwrap(), None).unwrap();
+    // While it waits, its own copy stays readable.
+    assert!(two.sync(&books).unwrap().waiting);
+    assert_eq!(events(&two, &books), events(&old, &books));
+    one.sync(&books).unwrap();
+    two.sync(&books).unwrap();
+    one.sync(&books).unwrap();
+    assert_eq!(events(&one, &books), events(&old, &books), "what only the other had came along");
+    assert_eq!(events(&two, &books), events(&old, &books));
+    two.execute(&books, close("2026-02-28")).unwrap();
+    two.sync(&books).unwrap();
+    assert_eq!(one.sync(&books).unwrap().received, 1);
+    drop(two);
+    let two = Workspace::open(&two_dir.0).unwrap();
+    assert_eq!(events(&two, &books), events(&one, &books));
 }

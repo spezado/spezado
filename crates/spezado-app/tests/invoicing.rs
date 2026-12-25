@@ -31,7 +31,8 @@ impl Drop for Scratch {
 }
 
 fn books(scratch: &Scratch, accounting: &str, vat: &str) -> (Workspace, librotenado::BooksId, PartyId) {
-    let mut workspace = Workspace::create(&scratch.0, "laptop".parse().unwrap()).unwrap();
+    let mut workspace =
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let period = if vat == "de-small-business" { "year" } else { "quarter" };
     let configuration = serde_json::from_value(serde_json::json!({
@@ -192,7 +193,8 @@ fn with_double_entry_the_receivable_is_booked_when_issued() {
     assert!(workspace.review(&books).unwrap().is_empty(), "{:?}", workspace.review(&books).unwrap());
     // Without the seller's details, no invoice.
     let scratch = Scratch::new("none");
-    let mut bare = Workspace::create(&scratch.0, "laptop".parse().unwrap()).unwrap();
+    let mut bare =
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",

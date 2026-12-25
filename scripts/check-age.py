@@ -27,8 +27,8 @@ SECURITY_FIXES: dict = {
     ("rustls-webpki", "0.103.16"): "RUSTSEC-2026-0382",
     ("webpki-roots", "1.0.10"): "RUSTSEC-2026-0381",
 }
-# The protocol library is ours and released together with spezado: it may be as young as it is.
-OWN = {"librotenado"}
+# The protocol library and the foundation are ours, falkOSS's: they may be as young as they are.
+OWN = {"librotenado", "kernoid-base", "kernoid-blob", "kernoid-codec", "kernoid-config", "kernoid-crypt", "kernoid-db", "kernoid-http", "kernoid-relay", "kernoid-spaces"}
 HEADERS = {"User-Agent": "spezado check-age (https://github.com/spezado/spezado)"}
 
 

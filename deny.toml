@@ -49,6 +49,11 @@ allow = ["CC-BY-4.0"]
 crate = "target-lexicon"
 allow = ["Apache-2.0 WITH LLVM-exception"]
 
+# SQLCipher encrypts the workspace: SQLite's blessing (public domain) and libtomcrypt's WTFPL, both permissive.
+[[licenses.exceptions]]
+crate = "sqlcipher-src"
+allow = ["blessing", "WTFPL"]
+
 [bans]
 multiple-versions = "allow"
 wildcards = "deny"

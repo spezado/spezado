@@ -1932,6 +1932,8 @@ export interface components {
         RecoveryCode: {
             /** @description 53 characters in groups of four. */
             code: string;
+            /** @description The space the books are in at the relay: recovering asks for it, too. */
+            space: string;
         };
         /** @description A state whose public holidays move deadlines. */
         RegionView: {
@@ -2094,14 +2096,14 @@ export interface components {
         };
         /** @description Recovering books with their recovery code. */
         SyncRecover: {
-            /** @description The identity of the books. */
-            books: string;
             /** @description The recovery code. */
             code: string;
             /** @description What to call this device. */
             name?: string | null;
             /** @description The address of the relay. */
             relay: string;
+            /** @description The space of the books, as starting to synchronise answered it with the code. */
+            space: string;
         };
         /** @description What a synchronisation did. */
         SyncReport: {
@@ -2109,6 +2111,8 @@ export interface components {
             added: string[];
             /** @description Events and originals received. */
             received: number;
+            /** @description What the relay refused for good, in its words: it stays on this device. */
+            rejected: string[];
             /** @description Events and originals sent. */
             sent: number;
             /** @description Whether this device still waits to be added. */
@@ -2116,9 +2120,11 @@ export interface components {
         };
         /** @description Starting to synchronise books. */
         SyncStart: {
+            /** @description The key the relay asks for to found something new on it, if it does. */
+            key?: string | null;
             /** @description What to call this device: `Laptop`. */
             name?: string | null;
-            /** @description The address of the relay: `https://relay.example.org`. */
+            /** @description The address of the relay: `https://relay.example.org/relay/spezado`. */
             relay: string;
         };
         /** @description Whether books are synchronised. */

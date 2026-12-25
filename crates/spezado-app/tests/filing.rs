@@ -108,8 +108,8 @@ fn adapter() -> String {
 
 /// A freelancer on a cash basis with quarterly VAT returns, in SKR 03.
 fn freelancer(scratch: &Scratch) -> (Workspace, BooksId, PartyId) {
-    let mut workspace = Workspace::create(&scratch.0, "laptop".parse().unwrap()).unwrap();
-    workspace.use_keychain(false);
+    let mut workspace =
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",

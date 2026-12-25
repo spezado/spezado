@@ -25,8 +25,12 @@ terminal, the web app, the command line and the API.
   review list. No I/O, no clock.
 - `spezado-law` / `spezado-law-de` – the `LawModule` trait and the German module (DATEV charts, tax table, reports
   per year, VAT periods). Which national chart an owner works with is part of its configuration (librotenado 0008).
-- `spezado-store` – one SQLite database for all books of a workspace (events in canonical form, settings),
-  originals as files named by hash.
+- `spezado-store` – on kernoid's spaces (`Streams` over its SQLite store): one database for all books of a workspace,
+  encrypted with SQLCipher; each set of books a space with the books' stream (librotenado's events alone) and the space
+  stream (`Carried`: where the books and originals are, imported events, ends of access). `folder.rs` the files, the key
+  and the way from 0.3, `sharing.rs` relay, invitations, rights, `gate.rs` the transport, open only while synchronising.
+  Tests make workspaces with `KeyPlace::Workspace` – never the key store of the machine – and use
+  `spezado-test-relay`, kernoid's relay in memory.
 - `spezado-app` – `Workspace`: stamps (HLC, chain), stores and applies commands all or none, also across books;
   set-up, bookings across books (`transaction`), reports, export/import as JSON Lines; `opening.rs` opening balances
   against the opening balance sheet, `review.rs` the review list in words (German, English), `invoicing.rs` the
@@ -63,6 +67,9 @@ terminal, the web app, the command line and the API.
 
 - **One core, many interfaces:** the terminal interface, the API and the command line work through `spezado-app`
   only. The web app (Svelte 5, TypeScript, served by the binary) and the Flutter apps use the API.
+- **Nothing invented twice:** what is not accounting comes from [kernoid](https://kernoid.dev) (MIT kit; the relay
+  AGPL, a program of its own) – encryption, spaces, relay, storage, keys, codecs, HTTP and TLS. A gap there is closed
+  there.
 - **librotenado stays protocol only:** what every implementation must read, write and check the same way goes there
   (and may change while it is a draft); how spezado works stays here.
 - **Books stay apart, linked by transactions:** one set of books per organisation or person, all in one database;

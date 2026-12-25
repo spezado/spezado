@@ -25,7 +25,7 @@
   let failure = $state<string | null>(null);
 
   let joining = $state({ invitation: "", name: "" });
-  let recovering = $state({ relay: "", books: "", code: "", name: "" });
+  let recovering = $state({ relay: "", space: "", code: "", name: "" });
   let joined = $state(false);
   let otherFailure = $state<string | null>(null);
 
@@ -115,7 +115,7 @@
       <summary>{t("recover")}</summary>
       <form onsubmit={recover}>
         <label>{t("relay")} <input type="url" bind:value={recovering.relay} required /></label>
-        <label>{t("booksId")} <input bind:value={recovering.books} required /></label>
+        <label>{t("space")} <input bind:value={recovering.space} required /></label>
         <label>{t("recoveryCode")} <input bind:value={recovering.code} required autocomplete="off" /></label>
         <label>{t("deviceName")} <input bind:value={recovering.name} /></label>
         <div class="row-actions"><button type="submit">{t("recoverAction")}</button></div>

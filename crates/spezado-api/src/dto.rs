@@ -1045,13 +1045,18 @@ pub struct SyncReport {
     pub added: Vec<String>,
     /// Whether this device still waits to be added.
     pub waiting: bool,
+    /// What the relay refused for good, in its words: it stays on this device.
+    pub rejected: Vec<String>,
 }
 
 /// Starting to synchronise books.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SyncStart {
-    /// The address of the relay: `https://relay.example.org`.
+    /// The address of the relay: `https://relay.example.org/relay/spezado`.
     pub relay: String,
+    /// The key the relay asks for to found something new on it, if it does.
+    #[serde(default)]
+    pub key: Option<String>,
     /// What to call this device: `Laptop`.
     #[serde(default)]
     pub name: Option<String>,
@@ -1060,6 +1065,8 @@ pub struct SyncStart {
 /// The recovery code of books, shown once.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RecoveryCode {
+    /// The space the books are in at the relay: recovering asks for it, too.
+    pub space: String,
     /// 53 characters in groups of four.
     pub code: String,
 }
@@ -1122,8 +1129,8 @@ pub struct SyncJoin {
 pub struct SyncRecover {
     /// The address of the relay.
     pub relay: String,
-    /// The identity of the books.
-    pub books: String,
+    /// The space of the books, as starting to synchronise answered it with the code.
+    pub space: String,
     /// The recovery code.
     pub code: String,
     /// What to call this device.

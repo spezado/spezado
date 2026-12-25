@@ -7,7 +7,7 @@
       "name": "AGPL-3.0-or-later",
       "identifier": "AGPL-3.0-or-later"
     },
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "paths": {
     "/api/v1/adapters/{country}": {
@@ -5854,12 +5854,17 @@
         "type": "object",
         "description": "The recovery code of books, shown once.",
         "required": [
+          "space",
           "code"
         ],
         "properties": {
           "code": {
             "type": "string",
             "description": "53 characters in groups of four."
+          },
+          "space": {
+            "type": "string",
+            "description": "The space the books are in at the relay: recovering asks for it, too."
           }
         }
       },
@@ -6271,14 +6276,10 @@
         "description": "Recovering books with their recovery code.",
         "required": [
           "relay",
-          "books",
+          "space",
           "code"
         ],
         "properties": {
-          "books": {
-            "type": "string",
-            "description": "The identity of the books."
-          },
           "code": {
             "type": "string",
             "description": "The recovery code."
@@ -6293,6 +6294,10 @@
           "relay": {
             "type": "string",
             "description": "The address of the relay."
+          },
+          "space": {
+            "type": "string",
+            "description": "The space of the books, as starting to synchronise answered it with the code."
           }
         }
       },
@@ -6303,7 +6308,8 @@
           "received",
           "sent",
           "added",
-          "waiting"
+          "waiting",
+          "rejected"
         ],
         "properties": {
           "added": {
@@ -6317,6 +6323,13 @@
             "type": "integer",
             "description": "Events and originals received.",
             "minimum": 0
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the relay refused for good, in its words: it stays on this device."
           },
           "sent": {
             "type": "integer",
@@ -6336,6 +6349,13 @@
           "relay"
         ],
         "properties": {
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The key the relay asks for to found something new on it, if it does."
+          },
           "name": {
             "type": [
               "string",
@@ -6345,7 +6365,7 @@
           },
           "relay": {
             "type": "string",
-            "description": "The address of the relay: `https://relay.example.org`."
+            "description": "The address of the relay: `https://relay.example.org/relay/spezado`."
           }
         }
       },
