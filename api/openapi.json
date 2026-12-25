@@ -2586,6 +2586,144 @@
         }
       }
     },
+    "/api/v1/books/{books}/people": {
+      "get": {
+        "tags": [
+          "crate::server"
+        ],
+        "summary": "Who may do what in the books, on a server.",
+        "operationId": "people",
+        "parameters": [
+          {
+            "name": "books",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonView"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "crate::server"
+        ],
+        "summary": "Lets someone who has signed in at the server into the books, or changes what they may do there.",
+        "operationId": "let_in",
+        "parameters": [
+          {
+            "name": "books",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/books/{books}/people/{account}": {
+      "delete": {
+        "tags": [
+          "crate::server"
+        ],
+        "summary": "Takes someone out of the books.",
+        "operationId": "take_out",
+        "parameters": [
+          {
+            "name": "books",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "account",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/books/{books}/profit-tax": {
       "get": {
         "tags": [],
@@ -3484,6 +3622,35 @@
         }
       }
     },
+    "/api/v1/session": {
+      "get": {
+        "tags": [
+          "crate::server"
+        ],
+        "summary": "Whether people sign in here, and who has: the first a web app asks.",
+        "operationId": "session",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sync/join": {
       "post": {
         "tags": [
@@ -3870,6 +4037,13 @@
               "null"
             ],
             "description": "The owner's name."
+          },
+          "rights": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "On a server, what the person signed in may do there: `read`, `write` or `manage`."
           }
         }
       },
@@ -4770,6 +4944,13 @@
             "$ref": "#/components/schemas/Amount",
             "description": "What moved: the sum of its debits."
           },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "On a server, the name of the person who recorded it."
+          },
           "date": {
             "type": "string",
             "description": "Its date."
@@ -4809,6 +4990,24 @@
           "text": {
             "type": "string",
             "description": "Its text."
+          }
+        }
+      },
+      "LetIn": {
+        "type": "object",
+        "description": "Letting a person into books.",
+        "required": [
+          "person",
+          "rights"
+        ],
+        "properties": {
+          "person": {
+            "type": "string",
+            "description": "Their address or account; they have signed in before."
+          },
+          "rights": {
+            "type": "string",
+            "description": "`read`, `write` or `manage`."
           }
         }
       },
@@ -5606,6 +5805,38 @@
           }
         }
       },
+      "PersonView": {
+        "type": "object",
+        "description": "A person who has signed in at the server.",
+        "required": [
+          "account",
+          "name"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "description": "The identity of their account."
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Their address, if the provider has checked it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Their name."
+          },
+          "rights": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What they may do in the books asked about: `read`, `write` or `manage`."
+          }
+        }
+      },
       "PostingView": {
         "type": "object",
         "description": "A line of a booking.",
@@ -6048,6 +6279,30 @@
           "id": {
             "type": "string",
             "description": "Its identity."
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "description": "Whether people sign in here, and who has.",
+        "required": [
+          "server"
+        ],
+        "properties": {
+          "person": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonView",
+                "description": "Who is signed in."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server": {
+            "type": "boolean",
+            "description": "A server people sign in at, by `/auth/login?next=/`; else devices pair."
           }
         }
       },

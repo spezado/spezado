@@ -32,7 +32,8 @@ SKR 03/04) are drafts until tax advisers have reviewed them.
   the GoBD data transfer.
 - A **review list** in words: whatever breaks a rule of accounting is shown, never fixed silently.
 - **Synchronisation** between a person's own devices through a relay, end-to-end encrypted, with a recovery code –
-  shared with other people who read or book, keys in the key store of the system ([Synchronisation](sync.md)).
+  shared with other people who read or book, keys in the key store of the system ([Synchronisation](sync.md)). Or on one
+  server for several people, with their accounts ([A server for several people](server.md)).
 - **In the menu bar** with `spezado tray`, started at login if wished ([The web app](web-app.md)); the
   [desktop app](https://github.com/spezado/apps) installs and starts it by itself.
 

@@ -130,6 +130,12 @@ impl Receipts {
         Ok(self.archive.finish_reading(job, result, &self.reader)?)
     }
 
+    /// Whether the file `hash` waits to be read.
+    pub fn waits(&self, space: &SpaceId, hash: &Sha256Hash) -> Result<bool, ReceiptError> {
+        let Some(document) = self.find(space, hash)? else { return Ok(false) };
+        Ok(matches!(self.archive.read_state(space, &document.id)?, ReadState::Waiting | ReadState::Reading))
+    }
+
     /// Reads what waits until the file `hash` is read, and says what was recognised in it with rates of VAT in percent
     /// that may apply; none if it cannot be read.
     pub fn read(&mut self, space: &SpaceId, hash: &Sha256Hash, rates: &[u32]) -> Result<Option<Reading>, ReceiptError> {

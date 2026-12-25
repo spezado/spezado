@@ -357,6 +357,20 @@ enum Commands {
         /// The name other devices reach this one by; default: the name of this computer.
         #[arg(long)]
         host: Option<String>,
+        /// Serve people instead of devices, as this file in TOML says: they sign in at an OpenID provider and see the
+        /// books somebody let them into.
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["port", "listen", "host"])]
+        server: Option<PathBuf>,
+    },
+    /// On a server: who has signed in and what they may do in the books; with PERSON and --rights, lets them in or
+    /// takes them out. Stop the server first.
+    People {
+        /// Their address or account.
+        #[arg(requires = "rights")]
+        person: Option<String>,
+        /// What they may do in the books.
+        #[arg(long, requires = "person")]
+        rights: Option<PersonRights>,
     },
     /// Runs the server on this device with an icon in the menu bar or the system tray: open the web app, pair a
     /// device, start at login, quit. Creates the workspace if there is none; takes the pairing code from
@@ -383,6 +397,19 @@ enum Commands {
         #[command(subcommand)]
         action: Option<SyncAction>,
     },
+}
+
+/// What somebody may do in books on a server.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+enum PersonRights {
+    /// Read.
+    Read,
+    /// Read and write.
+    Write,
+    /// Also let others in, submit filings and reopen periods.
+    Manage,
+    /// Nothing: they do not see the books.
+    None,
 }
 
 #[derive(Debug, Subcommand)]
@@ -650,7 +677,19 @@ fn main() -> Result<()> {
             println!("{id}");
             Ok(())
         }
-        Commands::Serve { port, listen, host } => {
+        Commands::Serve { server: Some(file), .. } => {
+            let settings = spezado_api::Settings::load(&file).with_context(|| file.display().to_string())?;
+            let url = settings.public_url.clone();
+            let listen = settings.listen;
+            spezado_api::serve_people(
+                workspace,
+                &settings,
+                || println!("spezado serves people at {url}, listening on {listen}. Stop with Ctrl-C."),
+                spezado_api::shutdown_signal(),
+            )?;
+            Ok(())
+        }
+        Commands::Serve { port, listen, host, server: None } => {
             let listen = listen.unwrap_or_else(|| std::net::SocketAddr::from(([127, 0, 0, 1], port)));
             let host = host.unwrap_or_else(|| gethostname::gethostname().to_string_lossy().into_owned());
             let pairing = start::pairing_code_given()?;
@@ -689,6 +728,27 @@ fn main() -> Result<()> {
             let bytes = std::fs::read(&file).with_context(|| file.display().to_string())?;
             let (id, new) = workspace.import(&bytes)?;
             println!("{new} new events in books {id}");
+            Ok(())
+        }
+        Commands::People { person, rights } => {
+            let books = choose_books(&workspace, cli.books)?;
+            if let (Some(person), Some(rights)) = (person, rights) {
+                let rights = match rights {
+                    PersonRights::Read => Some(Rights::Read),
+                    PersonRights::Write => Some(Rights::Write),
+                    PersonRights::Manage => Some(Rights::Manage),
+                    PersonRights::None => None,
+                };
+                workspace.set_rights(&books, &person, rights)?;
+            }
+            for person in workspace.people()? {
+                let may = person.books.get(&books).map_or("nothing", |rights| match rights {
+                    Rights::Read => "read",
+                    Rights::Write => "write",
+                    Rights::Manage => "manage",
+                });
+                println!("{:<8} {} {} ({})", may, person.name, person.address.unwrap_or_default(), person.account);
+            }
             Ok(())
         }
         Commands::Sync { action } => sync(&mut workspace, cli.books, action),
@@ -1031,7 +1091,11 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
         Commands::Tui { .. } | Commands::Autostart { .. } => unreachable!("handled in main"),
         #[cfg(feature = "tray")]
         Commands::Tray { .. } => unreachable!("handled in main"),
-        Commands::Serve { .. } | Commands::Openapi | Commands::Sync { .. } | Commands::Adapter { .. } => {
+        Commands::People { .. }
+        | Commands::Serve { .. }
+        | Commands::Openapi
+        | Commands::Sync { .. }
+        | Commands::Adapter { .. } => {
             unreachable!("handled in main")
         }
         Commands::Init { .. } | Commands::Books | Commands::SetUp(_) | Commands::Import { .. } => {

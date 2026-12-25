@@ -15,9 +15,11 @@ workspace = true
 [dependencies]
 axum = "=0.8.9"
 futures-util = "=0.3.34"
+ipnet = { version = "=2.12.3", features = ["serde"] }
 jiff = "=1.0.3"
+kernoid-auth.workspace = true
 kernoid-codec = { workspace = true, features = ["zip"] }
-kernoid-config = { workspace = true, features = ["serve"] }
+kernoid-config = { workspace = true, features = ["log", "serve"] }
 kernoid-crypt = { workspace = true, features = ["pki", "secret"] }
 kernoid-base.workspace = true
 librotenado.workspace = true
@@ -34,5 +36,7 @@ tokio-stream = { version = "=0.1.19", features = ["sync"] }
 utoipa = { version = "=6.0.0", features = ["axum_extras"] }
 
 [dev-dependencies]
+aws-lc-rs = { version = "=1.20.0", features = ["ring-io"] }
 http-body-util = "=0.1.5"
+kernoid-codec = { workspace = true, features = ["base64"] }
 tower = { version = "=0.5.3", features = ["util"] }

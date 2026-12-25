@@ -61,7 +61,7 @@ One core, three roles, one protocol:
   what is not accounting: encrypted spaces and their relay, storage, keys, HTTP.
 - **The open API** is the line between spezado and everything around it: HTTP and JSON, described in OpenAPI from the
   code, with generated clients. A spezado on the same device, in the local network or on a server; devices pair once
-  by code or QR code and get a token each, which can be revoked (**OPEN**: accounts on servers – passkeys, OIDC).
+  by code or QR code and get a token each, which can be revoked (on a server for several people: accounts at an OpenID provider, [A server for several people](server.md)).
 - **The web app:** Svelte 5 and TypeScript, served by the binary as a static single-page app (TypeScript 6 until
   Svelte's tools support TypeScript 7).
 - **Desktop and mobile apps:** Flutter, MIT, in their own repository ([spezado/apps](https://github.com/spezado/apps)),
@@ -186,6 +186,12 @@ ZIP, and Server-Sent Events when something changed. And the web app, served by t
 pairing by the address `spezado serve` shows, setting up books, overview, journal, bank, documents, accounts with
 their ledger, reports with a CSV download, the review list and closing – German and English, light and dark, live when
 the books change. Next: the Flutter apps (M4) – they need the API from other devices, with TLS.
+
+A server for several people (`serve --server`): sign-in by an OpenID provider with `kernoid-auth`; rights per person and
+set of books – read, write, manage –, asked by the route a request matched, with every route nobody named closed; the
+person an event was written for noted beside the books (`WrittenFor`), since librotenado's events name the device alone
+(its part 0010 lists the person as open). One process on one workspace: jobs run on the state in memory, so not
+through kernoid's queue. **OPEN:** PostgreSQL and several processes; notices of deadlines through kernoid's inbox.
 
 Receipts – photos and PDFs without an e-invoice – go through the archive of the workspace, `receipts/`, which is
 [aktujo](https://aktujo.dev)'s, encrypted with a key kept in the workspace's own database: a space for each set of books, the

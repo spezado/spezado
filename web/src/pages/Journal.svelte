@@ -74,7 +74,8 @@
             {/each}
           </tbody>
         </table>
-        {#if !entry.reverses && !entry.reversed_by}
+        {#if entry.by}<p class="muted">{t("by")} {entry.by}</p>{/if}
+        {#if !entry.reverses && !entry.reversed_by && app.rights !== "read"}
           {#if reversing}
             <form onsubmit={reverse}>
               <label>{t("date")} <input type="date" bind:value={reversing.date} required /></label>
