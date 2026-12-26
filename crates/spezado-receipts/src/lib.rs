@@ -9,8 +9,8 @@
 use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 use aktujo_rules::{Recogniser, Rules};
-use aktujo_sdk::{AppError, Document, KeyError, KeyStore, Kind, NewFile, ReadState, Search, Value, Workspace};
-pub use aktujo_sdk::{Extraction, Job, Reader, Sha256Hash, SpaceId};
+use aktujo_service::{AppError, Document, KeyError, KeyStore, Kind, NewFile, ReadState, Search, Value, Workspace};
+pub use aktujo_service::{Extraction, Job, Reader, Sha256Hash, SpaceId};
 
 mod vat;
 

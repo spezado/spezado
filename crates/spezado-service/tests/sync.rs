@@ -9,6 +9,7 @@ use librotenado::{BooksId, InvoiceSide, Money, Person};
 use spezado_service::{
     Customer, InvoiceFormat, InvoiceProfile, KeyPlace, NewInvoice, NewLine, Party, Rights, Workspace, new_id, today,
 };
+use spezado_store::DOMAIN;
 
 const OCTOBER: &[u8] = include_bytes!("data/statement-001.08.xml");
 
@@ -43,7 +44,7 @@ fn events(workspace: &Workspace, books: &BooksId) -> Vec<String> {
 fn own_devices_share_books_through_a_relay() {
     let (laptop_dir, phone_dir, tablet_dir, stranger_dir) =
         (Scratch::new("laptop"), Scratch::new("phone"), Scratch::new("tablet"), Scratch::new("stranger"));
-    let relay = spezado_test_relay::start();
+    let relay = kernoid_relay::testing::start(DOMAIN.scheme);
 
     // The laptop keeps books with a bank statement, and starts synchronising them.
     let mut laptop = device(&laptop_dir, "laptop");
@@ -188,7 +189,7 @@ fn ada(device: &mut Workspace) -> (BooksId, librotenado::PartyId) {
 fn receipts_come_along_and_are_found_on_the_other_device() {
     const PHOTO: &[u8] = include_bytes!("../../spezado-receipts/tests/data/receipt.jpg");
     let (laptop_dir, phone_dir) = (Scratch::new("receipts-laptop"), Scratch::new("receipts-phone"));
-    let relay = spezado_test_relay::start();
+    let relay = kernoid_relay::testing::start(DOMAIN.scheme);
     let mut laptop = device(&laptop_dir, "laptop");
     let (books, ada) = ada(&mut laptop);
     let bank = laptop.standard_accounts(&books, &ada, today()).unwrap().bank;
@@ -220,7 +221,7 @@ fn receipts_come_along_and_are_found_on_the_other_device() {
 fn books_are_shared_with_rights_and_members_removed() {
     let (owner_dir, adviser_dir, bookkeeper_dir) =
         (Scratch::new("owner"), Scratch::new("adviser"), Scratch::new("bookkeeper"));
-    let relay = spezado_test_relay::start();
+    let relay = kernoid_relay::testing::start(DOMAIN.scheme);
     let mut owner = device(&owner_dir, "laptop");
     let ada: librotenado::PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
@@ -329,7 +330,7 @@ fn books_that_are_on_both_devices_already_are_joined() {
     one.import(&before).unwrap();
     two.import(&old.export(&books).unwrap()).unwrap();
     assert_eq!(two.import(&before).unwrap().1, 0, "nothing twice");
-    one.start_sync(&books, &spezado_test_relay::start(), None, None).unwrap();
+    one.start_sync(&books, &kernoid_relay::testing::start(DOMAIN.scheme), None, None).unwrap();
     two.join(&one.invite(&books, Rights::Manage, None).unwrap(), None).unwrap();
     // While it waits, its own copy stays readable.
     assert!(two.sync(&books).unwrap().waiting);

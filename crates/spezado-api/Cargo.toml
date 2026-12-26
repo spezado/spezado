@@ -19,9 +19,9 @@ ipnet = { version = "=2.12.3", features = ["serde"] }
 jiff = "=1.0.3"
 kernoid-auth.workspace = true
 kernoid-codec = { workspace = true, features = ["zip"] }
-kernoid-config = { workspace = true, features = ["log", "serve"] }
+kernoid-core.workspace = true
 kernoid-crypt = { workspace = true, features = ["pki", "secret"] }
-kernoid-base.workspace = true
+kernoid-runtime = { workspace = true, features = ["read", "serve"] }
 librotenado.workspace = true
 rustls = { version = "=0.23.46", default-features = false }
 tokio-rustls = { version = "=0.26.6", default-features = false }

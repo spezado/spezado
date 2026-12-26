@@ -19,11 +19,11 @@ use std::{
     sync::Arc,
 };
 
-use kernoid_base::{
+use kernoid_blob::FolderBlobs;
+use kernoid_core::{
     SpaceId,
     log::{DeviceId, Event},
 };
-use kernoid_blob::FolderBlobs;
 use kernoid_crypt::{
     Domain,
     stream::{Roster, StreamId},

@@ -9,6 +9,7 @@ use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind},
 };
 use spezado_service::Workspace;
+use spezado_store::DOMAIN;
 
 use crate::{
     App, Lang,
@@ -606,7 +607,7 @@ fn an_invoice_is_written_in_the_terminal() {
 
 #[test]
 fn synchronisation_is_set_up_on_the_overview() {
-    let (scratch, relay) = (Scratch::new("sync"), spezado_test_relay::start());
+    let (scratch, relay) = (Scratch::new("sync"), kernoid_relay::testing::start(DOMAIN.scheme));
     let mut workspace =
         Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);

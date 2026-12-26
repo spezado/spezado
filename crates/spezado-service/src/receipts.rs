@@ -56,7 +56,7 @@ impl Workspace {
                 }
                 None => {
                     // 32 random bytes, written the way a hash is.
-                    let key = spezado_receipts::Sha256Hash(kernoid_base::random());
+                    let key = spezado_receipts::Sha256Hash(kernoid_core::random());
                     self.store.set_setting(None, KEY, &key.to_string())?;
                     key
                 }

@@ -232,7 +232,7 @@ pub fn new_id<T: FromStr>() -> T
 where
     T::Err: std::fmt::Debug,
 {
-    kernoid_base::uuid7(now_ms()).to_string().parse().expect("a UUID in its one form")
+    kernoid_core::uuid7(now_ms()).to_string().parse().expect("a UUID in its one form")
 }
 
 impl From<StoreError> for AppError {

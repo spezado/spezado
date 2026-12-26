@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use kernoid_base::SpaceId;
+use kernoid_core::SpaceId;
 use kernoid_crypt::stream::{Device, DeviceKeyId, Permission};
 use kernoid_spaces::streams::invitation_id;
 use librotenado::{BooksId, Date};

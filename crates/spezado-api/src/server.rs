@@ -20,7 +20,7 @@ use axum::{
 };
 use ipnet::IpNet;
 use kernoid_auth::{relying, relying::RelyingParty, sessions::MemorySessions, web::Auth};
-use kernoid_config::{
+use kernoid_runtime::{
     ForwardedHeaders, Secret, Tls,
     serve::{certificates::FileCertificates, forwarded, https, listener},
 };
@@ -98,12 +98,12 @@ fn refused(why: impl std::fmt::Display) -> ServeError {
 impl Settings {
     /// Reads the file, and the environment over it.
     pub fn load(path: &Path) -> Result<Self, ServeError> {
-        Self::read(&kernoid_config::text_of(Some(path)).map_err(refused)?, std::env::vars())
+        Self::read(&kernoid_runtime::text_of(Some(path)).map_err(refused)?, std::env::vars())
     }
 
     /// Reads settings in TOML with variables over them.
     pub fn read(toml: &str, env: impl IntoIterator<Item = (String, String)>) -> Result<Self, ServeError> {
-        let mut settings: Settings = kernoid_config::read(toml, env, PREFIX).map_err(refused)?;
+        let mut settings: Settings = kernoid_runtime::read(toml, env, PREFIX).map_err(refused)?;
         settings.public_url = settings.public_url.trim_end_matches('/').to_owned();
         let url = &settings.public_url;
         let host = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")).unwrap_or_default();

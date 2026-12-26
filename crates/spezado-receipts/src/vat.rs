@@ -2,7 +2,7 @@
 //! How the total of a receipt divides by rates of VAT. aktujo reads amounts; what they mean for VAT is accounting.
 
 use aktujo_rules::text::amounts;
-use aktujo_sdk::{Extraction, Line, Value};
+use aktujo_service::{Extraction, Line, Value};
 
 /// A part of a total taxed at one rate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,7 +94,7 @@ pub(crate) fn divide(text: &Extraction, total: i128, rates: &[u32]) -> Vec<Vat> 
 
 #[cfg(test)]
 mod tests {
-    use aktujo_sdk::{Method, Page};
+    use aktujo_service::{Method, Page};
 
     use super::*;
 

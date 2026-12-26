@@ -18,13 +18,13 @@ use axum::{
     response::{Html, IntoResponse, Response},
 };
 use kernoid_codec::hex;
-pub use kernoid_config::serve::shutdown_signal;
-use kernoid_config::serve::{
+use kernoid_crypt::secret;
+pub use kernoid_runtime::serve::shutdown_signal;
+use kernoid_runtime::serve::{
     forwarded,
     gate::{self, Bodies, Gate},
     listener,
 };
-use kernoid_crypt::secret;
 use serde::{Deserialize, Serialize};
 use spezado_core::CommandError;
 use spezado_service::{AppError, Workspace, new_id, today};

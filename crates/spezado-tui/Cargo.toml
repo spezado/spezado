@@ -21,4 +21,5 @@ thiserror = "=2.0.21"
 serde_json = "=1.0.157"
 
 [dev-dependencies]
-spezado-test-relay.workspace = true
+kernoid-relay.workspace = true
+spezado-store.workspace = true

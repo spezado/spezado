@@ -17,26 +17,26 @@ publish = false
 # The protocol (MIT, its reference data CC BY 4.0).
 librotenado = "=0.25.0"
 # The foundation (MIT): encrypted spaces and their store, codecs, keys, HTTP and TLS – and its relay for the tests (AGPL).
-kernoid-auth = { version = "=0.10.0", default-features = false, features = ["axum"] }
-kernoid-base = "=0.10.0"
-kernoid-blob = "=0.10.0"
-kernoid-codec = "=0.10.0"
-kernoid-config = "=0.10.0"
-kernoid-crypt = { version = "=0.10.0", default-features = false }
-kernoid-db = "=0.10.0"
-kernoid-http = "=0.10.0"
-kernoid-relay = { version = "=0.10.0", default-features = false, features = ["sqlite"] }
-kernoid-spaces = { version = "=0.10.0", default-features = false }
+# OPEN: written for the kernoid, aktujo and librotenado after 0.10.1, 0.7.0 and 0.25.0, which are not published; the versions
+# here and Cargo.lock follow their releases. Until then nothing builds without a local [patch.crates-io] (CONTRIBUTING.md).
+kernoid-auth = { version = "=0.10.1", default-features = false, features = ["axum"] }
+kernoid-blob = "=0.10.1"
+kernoid-codec = "=0.10.1"
+kernoid-core = "=0.10.1"
+kernoid-crypt = { version = "=0.10.1", default-features = false }
+kernoid-http = "=0.10.1"
+kernoid-relay = { version = "=0.10.1", default-features = false, features = ["testing"] }
+kernoid-runtime = "=0.10.1"
+kernoid-spaces = { version = "=0.10.1", default-features = false }
 # Receipts (MIT): the archive, text and OCR, recognising, search, locks.
-aktujo-rules = "=0.6.0"
-aktujo-sdk = { version = "=0.6.0", default-features = false, features = ["ocr"] }
+aktujo-rules = "=0.7.0"
+aktujo-service = { version = "=0.7.0", default-features = false, features = ["ocr"] }
 spezado-api = { path = "crates/spezado-api" }
 spezado-core = { path = "crates/spezado-core" }
 spezado-law = { path = "crates/spezado-law" }
 spezado-receipts = { path = "crates/spezado-receipts" }
 spezado-service = { path = "crates/spezado-service" }
 spezado-store = { path = "crates/spezado-store" }
-spezado-test-relay = { path = "crates/spezado-test-relay" }
 spezado-tui = { path = "crates/spezado-tui" }
 
 [workspace.lints.rust]
@@ -65,19 +65,3 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.tract-onnx-opl]
 opt-level = 3
-
-# Until librotenado 0.25 and the kernoid after 0.10.0 are published: the checkouts beside this one. To be removed, and the
-# versions above raised, before this is pushed.
-[patch.crates-io]
-librotenado = { path = "../../librotenado/librotenado/crates/librotenado" }
-kernoid-auth = { path = "../../../../../build/wt-spezado/kernoid/crates/kernoid-auth" }
-kernoid-base = { path = "../../../../../build/wt-spezado/kernoid/kit/base" }
-kernoid-blob = { path = "../../../../../build/wt-spezado/kernoid/kit/blob" }
-kernoid-codec = { path = "../../../../../build/wt-spezado/kernoid/kit/codec" }
-kernoid-config = { path = "../../../../../build/wt-spezado/kernoid/crates/kernoid-config" }
-kernoid-crypt = { path = "../../../../../build/wt-spezado/kernoid/kit/crypt" }
-kernoid-db = { path = "../../../../../build/wt-spezado/kernoid/kit/db" }
-kernoid-http = { path = "../../../../../build/wt-spezado/kernoid/kit/http" }
-kernoid-relay = { path = "../../../../../build/wt-spezado/kernoid/crates/kernoid-relay" }
-kernoid-search = { path = "../../../../../build/wt-spezado/kernoid/kit/search" }
-kernoid-spaces = { path = "../../../../../build/wt-spezado/kernoid/kit/spaces" }

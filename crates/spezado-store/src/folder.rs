@@ -10,8 +10,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use kernoid_base::log::DeviceId;
 use kernoid_codec::hex;
+use kernoid_core::log::DeviceId;
 use kernoid_crypt::keystore;
 use kernoid_spaces::store::rusqlite::{Connection, OpenFlags, OptionalExtension};
 use librotenado::{BooksId, ContentHash};
@@ -110,8 +110,8 @@ pub(crate) fn read(directory: &Path) -> Result<(Folder, [u8; 32]), StoreError> {
 /// The files of a new workspace, without its database; the key goes where it can be kept.
 pub(crate) fn make(directory: &Path, device: DeviceId, key: KeyPlace) -> Result<(Folder, [u8; 32]), StoreError> {
     fs::create_dir_all(directory)?;
-    let secret: [u8; 32] = kernoid_base::random();
-    let name = format!("workspace {}", hex::encode(kernoid_base::random::<16>()));
+    let secret: [u8; 32] = kernoid_core::random();
+    let name = format!("workspace {}", hex::encode(kernoid_core::random::<16>()));
     let in_keychain = key == KeyPlace::Keychain
         && keystore::set(SERVICE, &name, &secret).is_ok()
         && keystore::get(SERVICE, &name).is_ok_and(|kept| kept.as_deref() == Some(&secret[..]));
