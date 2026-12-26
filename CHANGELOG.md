@@ -30,7 +30,10 @@
 - The container image runs `spezado serve`; `deploy/compose.yaml` starts kernoid's relay.
 - For those who work on spezado: the crates are named and cut as in every falkOSS project. `spezado-app` is now
   `spezado-service`, `spezado-law-de` the module `de` of `spezado-law`. Closed periods name the German module
-  `spezado-law-de` as before.
+  `spezado-law-de` as before. `spezado-test-relay` is gone: the tests take their relay from `kernoid-relay`, feature
+  `testing`.
+- On the next kernoid, aktujo and librotenado: `kernoid-core` and `kernoid-runtime` in place of `kernoid-base` and
+  `kernoid-config`, `aktujo-service` in place of `aktujo-sdk`.
 
 - **Payroll and taxes in the web app and the terminal:** the pages *Payroll* (employees, payslips computed and booked,
   corrections, Beitragsnachweis, Lohnsteuerbescheinigung) and *Taxes* (what the books do not hold of the taxes on

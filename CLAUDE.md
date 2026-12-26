@@ -31,9 +31,9 @@ terminal, the web app, the command line and the API.
   stream (`Carried`: where the books and originals are, imported events). `folder.rs` the files, the key
   and the way from 0.3, `sharing.rs` relay, invitations, rights; what is written is sent when synchronising
   (`Streams::sending_at_sync`).
-  Tests make workspaces with `KeyPlace::Workspace` – never the key store of the machine – and use
-  `spezado-test-relay`, kernoid's relay in memory.
-- `spezado-receipts` – the archive of receipts on `aktujo-sdk`: a space per books, reading (OCR), what a text says as a receipt,
+  Tests make workspaces with `KeyPlace::Workspace` – never the key store of the machine – and take
+  kernoid's relay in memory (`kernoid_relay::testing`, a development dependency only).
+- `spezado-receipts` – the archive of receipts on `aktujo-service`: a space per books, reading (OCR), what a text says as a receipt,
   search, locks; `vat.rs` divides a total by rates of VAT. `spezado-service/src/receipts.rs` makes the booking proposal and
   keeps the archive in step with the books, which carry the originals. The published aktujo, not its checkout.
 - `spezado-service` – `Workspace`: stamps (HLC, chain), stores and applies commands all or none, also across books;

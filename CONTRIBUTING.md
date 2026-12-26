@@ -13,8 +13,9 @@ Thank you for helping. spezado is free accounting for everyone; its data follows
 ## Setting up
 
 spezado builds against the protocol library [librotenado](https://github.com/librotenado/librotenado), which Cargo
-fetches from crates.io (`Cargo.toml`). To work on both at once, point the dependency at a local checkout with a
-`[patch]` section in your own `.cargo/config.toml` – never commit it.
+fetches from crates.io (`Cargo.toml`), and against [kernoid](https://kernoid.dev) and [aktujo](https://aktujo.dev). To
+work on them at once, point the dependencies at local checkouts with a `[patch.crates-io]` section in your own
+`.cargo/config.toml` – never commit it, nor the `Cargo.lock` it writes.
 
 ```sh
 cargo fmt --check
