@@ -8,7 +8,7 @@ use ratatui::{
     backend::TestBackend,
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind},
 };
-use spezado_app::Workspace;
+use spezado_service::Workspace;
 
 use crate::{
     App, Lang,
@@ -70,7 +70,7 @@ fn set_up(app: &mut App) {
 fn a_freelancer_sets_up_books_and_books_a_receipt() {
     let scratch = Scratch::new("book");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     assert!(screen(&app).contains("Bücher einrichten"));
     set_up(&mut app);
@@ -113,7 +113,7 @@ fn a_freelancer_sets_up_books_and_books_a_receipt() {
 fn a_booking_is_reversed_and_the_vat_return_shows_it() {
     let scratch = Scratch::new("reverse");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::En);
     set_up(&mut app);
     // A sale in lines, then the same as a gross amount.
@@ -138,7 +138,7 @@ fn a_booking_is_reversed_and_the_vat_return_shows_it() {
     assert_eq!(app.view.reports.len(), 9, "{:?}", app.view.reports);
     let quarter = (
         crate::app::App::rows(&app),
-        app.view.reports.iter().position(|r| r.from <= spezado_app::today() && spezado_app::today() <= r.to),
+        app.view.reports.iter().position(|r| r.from <= spezado_service::today() && spezado_service::today() <= r.to),
     );
     app.selected[5] = quarter.1.unwrap_or(0);
     press(&mut app, KeyCode::Enter);
@@ -169,10 +169,11 @@ fn a_booking_is_reversed_and_the_vat_return_shows_it() {
 fn an_e_invoice_is_read_into_a_proposal_and_booked() {
     let scratch = Scratch::new("invoice");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
-    let invoice = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spezado-app/tests/data/01.01a-INVOICE_ubl.xml");
+    let invoice =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spezado-service/tests/data/01.01a-INVOICE_ubl.xml");
     press(&mut app, KeyCode::Char('4'));
     press(&mut app, KeyCode::Char('i'));
     type_in(&mut app, invoice.to_str().unwrap());
@@ -201,7 +202,7 @@ fn an_e_invoice_is_read_into_a_proposal_and_booked() {
 fn a_photo_of_a_receipt_is_proposed_booked_and_found() {
     let scratch = Scratch::new("receipt");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     press(&mut app, KeyCode::Char('4'));
@@ -233,7 +234,7 @@ fn a_photo_of_a_receipt_is_proposed_booked_and_found() {
 fn contacts_are_kept_and_changed() {
     let scratch = Scratch::new("contacts");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     press(&mut app, KeyCode::Char('9'));
@@ -263,7 +264,7 @@ fn contacts_are_kept_and_changed() {
 fn an_employee_is_hired_and_paid_in_the_terminal() {
     let scratch = Scratch::new("payroll");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     press(&mut app, KeyCode::Char('0'));
@@ -298,7 +299,7 @@ fn an_employee_is_hired_and_paid_in_the_terminal() {
 fn a_period_is_closed_and_the_data_transfer_written() {
     let scratch = Scratch::new("close");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     press(&mut app, KeyCode::Char('8'));
@@ -337,7 +338,7 @@ fn amounts_and_dates_in_both_languages() {
 fn print_screens() {
     let scratch = Scratch::new("print");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     for (text, account, gross) in
@@ -368,7 +369,7 @@ fn print_screens() {
     println!("{}", screen(&app));
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Esc);
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spezado-app/tests/data");
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spezado-service/tests/data");
     press(&mut app, KeyCode::Char('3'));
     for file in ["statement-001.08.xml", "statement.mt940"] {
         press(&mut app, KeyCode::Char('i'));
@@ -407,7 +408,7 @@ fn scroll(app: &mut App, kind: MouseEventKind) {
 fn everything_can_be_clicked() {
     let scratch = Scratch::new("mouse");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     // While the set-up form is open, the tabs wait.
     click(&mut app, "2 Journal");
@@ -459,10 +460,10 @@ fn everything_can_be_clicked() {
 fn bank_entries_are_read_booked_and_proposed() {
     let scratch = Scratch::new("bank");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spezado-app/tests/data");
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spezado-service/tests/data");
     press(&mut app, KeyCode::Char('3'));
     assert!(screen(&app).contains("Keine offenen Umsätze"));
     press(&mut app, KeyCode::Char('i'));
@@ -503,7 +504,7 @@ fn bank_entries_are_read_booked_and_proposed() {
 fn opening_balances_are_booked_on_the_accounts_tab() {
     let scratch = Scratch::new("opening");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     press(&mut app, KeyCode::Char('5'));
@@ -523,7 +524,7 @@ fn opening_balances_are_booked_on_the_accounts_tab() {
 fn deadlines_are_changed_on_the_overview() {
     let scratch = Scratch::new("deadlines");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     assert_eq!(app.tab, Tab::Overview);
@@ -537,7 +538,7 @@ fn deadlines_are_changed_on_the_overview() {
     assert!(matches!(app.mode, Mode::Normal), "{:?}", app.status);
     let (books, owner) = (app.books.clone().unwrap(), app.owner.clone().unwrap());
     let set = app.workspace.get(&books).unwrap();
-    let configuration = set.events().configuration(&owner, spezado_app::today()).cloned().unwrap();
+    let configuration = set.events().configuration(&owner, spezado_service::today()).cloned().unwrap();
     assert!(configuration.region.is_some() && configuration.vat.unwrap().extended);
 }
 
@@ -545,7 +546,7 @@ fn deadlines_are_changed_on_the_overview() {
 fn an_invoice_is_written_in_the_terminal() {
     let scratch = Scratch::new("writing");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     press(&mut app, KeyCode::Char('4'));
@@ -607,7 +608,7 @@ fn an_invoice_is_written_in_the_terminal() {
 fn synchronisation_is_set_up_on_the_overview() {
     let (scratch, relay) = (Scratch::new("sync"), spezado_test_relay::start());
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     assert!(screen(&app).contains("nur auf diesem Gerät"));

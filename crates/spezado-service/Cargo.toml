@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 [package]
-name = "spezado-app"
-description = "The application layer of spezado: a workspace of books, executing commands, workflows"
+name = "spezado-service"
+description = "The service layer of spezado: a workspace of books, executing commands, workflows"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -24,7 +24,6 @@ serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 spezado-core.workspace = true
 spezado-law.workspace = true
-spezado-law-de.workspace = true
 spezado-receipts.workspace = true
 spezado-store.workspace = true
 thiserror = "=2.0.21"

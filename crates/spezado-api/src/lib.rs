@@ -2,7 +2,7 @@
 //! The open API of spezado: HTTP and JSON on the device itself, described in OpenAPI, for the web app and the apps.
 //! Resources are read, workflows and commands written; Server-Sent Events say when something changed. A device pairs
 //! once with a code `spezado serve` shows and gets a token of its own, which can be revoked; tokens are stored as
-//! their hash. Like every interface, it works through the workspace of `spezado-app` only.
+//! their hash. Like every interface, it works through the workspace of `spezado-service` only.
 
 use std::{
     net::SocketAddr,
@@ -26,8 +26,8 @@ use kernoid_config::serve::{
 };
 use kernoid_crypt::secret;
 use serde::{Deserialize, Serialize};
-use spezado_app::{AppError, Workspace, new_id, today};
 use spezado_core::CommandError;
+use spezado_service::{AppError, Workspace, new_id, today};
 use tokio::sync::broadcast;
 use tokio_rustls::TlsAcceptor;
 

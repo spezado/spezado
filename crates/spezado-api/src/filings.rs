@@ -9,7 +9,7 @@ use axum::{
 };
 use librotenado::{BooksId, Country, FilingId, FilingKind, FilingState, Names, PartyId, SubmissionState};
 use serde::Deserialize;
-use spezado_app::{FilingItem, Workspace};
+use spezado_service::{FilingItem, Workspace};
 use utoipa::IntoParams;
 
 use crate::{Api, ApiError, dto};

@@ -711,9 +711,9 @@ pub struct InvoiceProfile {
     pub prefix: String,
 }
 
-impl From<spezado_app::InvoiceProfile> for InvoiceProfile {
-    fn from(p: spezado_app::InvoiceProfile) -> Self {
-        let spezado_app::InvoiceProfile {
+impl From<spezado_service::InvoiceProfile> for InvoiceProfile {
+    fn from(p: spezado_service::InvoiceProfile) -> Self {
+        let spezado_service::InvoiceProfile {
             name,
             street,
             postcode,
@@ -746,7 +746,7 @@ impl From<spezado_app::InvoiceProfile> for InvoiceProfile {
     }
 }
 
-impl From<InvoiceProfile> for spezado_app::InvoiceProfile {
+impl From<InvoiceProfile> for spezado_service::InvoiceProfile {
     fn from(p: InvoiceProfile) -> Self {
         let InvoiceProfile {
             name,
@@ -763,7 +763,7 @@ impl From<InvoiceProfile> for spezado_app::InvoiceProfile {
             payment_days,
             prefix,
         } = p;
-        spezado_app::InvoiceProfile {
+        spezado_service::InvoiceProfile {
             name,
             street,
             postcode,
@@ -805,17 +805,17 @@ pub struct Customer {
     pub reference: Option<String>,
 }
 
-impl From<spezado_app::Customer> for Customer {
-    fn from(c: spezado_app::Customer) -> Self {
-        let spezado_app::Customer { id, name, street, postcode, city, country, email, vat_id, reference } = c;
+impl From<spezado_service::Customer> for Customer {
+    fn from(c: spezado_service::Customer) -> Self {
+        let spezado_service::Customer { id, name, street, postcode, city, country, email, vat_id, reference } = c;
         Customer { id, name, street, postcode, city, country, email, vat_id, reference }
     }
 }
 
-impl From<Customer> for spezado_app::Customer {
+impl From<Customer> for spezado_service::Customer {
     fn from(c: Customer) -> Self {
         let Customer { id, name, street, postcode, city, country, email, vat_id, reference } = c;
-        spezado_app::Customer { id, name, street, postcode, city, country, email, vat_id, reference }
+        spezado_service::Customer { id, name, street, postcode, city, country, email, vat_id, reference }
     }
 }
 
@@ -890,8 +890,8 @@ pub struct ContactPerson {
     pub phone: String,
 }
 
-impl From<spezado_app::ContactCard> for Contact {
-    fn from(c: spezado_app::ContactCard) -> Self {
+impl From<spezado_service::ContactCard> for Contact {
+    fn from(c: spezado_service::ContactCard) -> Self {
         let persons = c
             .persons
             .into_iter()
@@ -919,14 +919,14 @@ impl From<spezado_app::ContactCard> for Contact {
     }
 }
 
-impl From<Contact> for spezado_app::ContactCard {
+impl From<Contact> for spezado_service::ContactCard {
     fn from(c: Contact) -> Self {
         let persons = c
             .persons
             .into_iter()
-            .map(|p| spezado_app::ContactPerson { id: p.id, name: p.name, email: p.email, phone: p.phone })
+            .map(|p| spezado_service::ContactPerson { id: p.id, name: p.name, email: p.email, phone: p.phone })
             .collect();
-        spezado_app::ContactCard {
+        spezado_service::ContactCard {
             id: c.id,
             name: c.name,
             customer: c.customer,

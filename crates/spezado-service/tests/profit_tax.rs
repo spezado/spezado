@@ -5,7 +5,7 @@
 use std::{fs, path::PathBuf};
 
 use librotenado::{BooksId, Money, Organisation, PartyId, Person};
-use spezado_app::{Party, SimpleEntry, Workspace, new_id};
+use spezado_service::{Party, SimpleEntry, Workspace, new_id};
 
 /// A temporary directory, removed when dropped.
 struct Scratch(PathBuf);
@@ -26,7 +26,7 @@ impl Drop for Scratch {
 
 fn set_up(scratch: &Scratch, party: impl FnOnce(PartyId) -> Party, accounting: &str) -> (Workspace, BooksId, PartyId) {
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let owner: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": owner.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",
@@ -95,7 +95,7 @@ fn a_gmbh_pays_corporation_tax_and_trade_tax() {
     assert_eq!(gewst["rounded"], 17_600_000);
     assert_eq!(gewst["tax"], 2_464_000);
     // Losses carried forward and the reduction for land, as stated: both taxes fall.
-    let facts = spezado_app::ProfitFacts {
+    let facts = spezado_service::ProfitFacts {
         income_losses: 5_000_000,
         trade_losses: 5_000_000,
         land_reduction: 1_000_000,
@@ -112,12 +112,12 @@ fn a_gmbh_pays_corporation_tax_and_trade_tax() {
                 &books,
                 &owner,
                 2026,
-                &spezado_app::ProfitFacts { holding: Some("half".into()), ..Default::default() }
+                &spezado_service::ProfitFacts { holding: Some("half".into()), ..Default::default() }
             )
             .is_err()
     );
     // A hidden profit distribution of 10,000 adds 15 % corporation tax on it.
-    let facts = spezado_app::ProfitFacts { hidden_distributions: 1_000_000, ..Default::default() };
+    let facts = spezado_service::ProfitFacts { hidden_distributions: 1_000_000, ..Default::default() };
     workspace.set_profit_facts(&books, &owner, 2026, &facts).unwrap();
     let kst = workspace.report(&books, &owner, "de-kst", from, to).unwrap().fields;
     assert_eq!(kst["corporation_tax"], (17_600_000 + 1_000_000) * 15 / 100);
@@ -171,7 +171,7 @@ fn a_sole_proprietor_pays_income_tax() {
     pay(&mut workspace, &books, &ada, "8400", 11_900_000, Some("de-out-19"));
     let (from, to) = ("2026-01-01".parse().unwrap(), "2026-12-31".parse().unwrap());
     // Stated beside the books: other income and deductions, church tax at 9 %.
-    let facts = spezado_app::IncomeFacts {
+    let facts = spezado_service::IncomeFacts {
         other_income: 1_000_000,
         deductions: 500_000,
         church_rate: Some(9),

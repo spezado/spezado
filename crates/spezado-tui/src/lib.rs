@@ -2,13 +2,13 @@
 //! The terminal interface of spezado: a freelancer's year – setting up books, booking from gross amounts, reading
 //! e-invoices into booking proposals, balances, the advance VAT returns and the Anlage EÜR, the review list, closing
 //! periods and the data transfer of the GoBD – in German and in English. It works through the workspace of
-//! `spezado-app` only, like every other interface.
+//! `spezado-service` only, like every other interface.
 
 use ratatui::crossterm::{
     event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind},
     execute,
 };
-use spezado_app::Workspace;
+use spezado_service::Workspace;
 
 mod app;
 mod form;

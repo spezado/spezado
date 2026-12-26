@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use librotenado::{CurrencyTable, FilingKind, Money, PartyId, Person, en16931};
-use spezado_app::{
+use spezado_service::{
     Customer, InvoiceFormat, InvoiceProfile, NewInvoice, NewLine, Party, SimpleEntry, Source, Workspace, new_id,
 };
 
@@ -32,7 +32,7 @@ impl Drop for Scratch {
 
 fn books(scratch: &Scratch, accounting: &str, vat: &str) -> (Workspace, librotenado::BooksId, PartyId) {
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let period = if vat == "de-small-business" { "year" } else { "quarter" };
     let configuration = serde_json::from_value(serde_json::json!({
@@ -194,7 +194,7 @@ fn with_double_entry_the_receivable_is_booked_when_issued() {
     // Without the seller's details, no invoice.
     let scratch = Scratch::new("none");
     let mut bare =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",

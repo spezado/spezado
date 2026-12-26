@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! spezado on the command line: set up books, book, reverse, read the journal, balances and reports, close periods,
-//! prepare and submit filings, review, export and import. Everything goes through the workspace of `spezado-app`.
+//! prepare and submit filings, review, export and import. Everything goes through the workspace of `spezado-service`.
 
 use std::{collections::BTreeMap, io::Write, path::PathBuf};
 
@@ -11,8 +11,8 @@ use librotenado::{
     AccountId, Booking, BooksId, ChartTranslation, Configuration, Currency, Date, DeviceId, Names, Organisation,
     PartyId, Person, Posting,
 };
-use spezado_app::{KeyPlace, Party, Rights, Workspace, new_id};
 use spezado_core::{Command, format_amount, parse_amount};
+use spezado_service::{KeyPlace, Party, Rights, Workspace, new_id};
 
 mod autostart;
 mod start;
@@ -832,7 +832,7 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
         Commands::TradeTax { multiplier, from, owner } => {
             let owner = choose_owner(workspace, books, owner)?;
             anyhow::ensure!(multiplier.is_none_or(|m| m >= 200), "a multiplier is at least 200 % (§ 16 Abs. 4 GewStG)");
-            let from = from.unwrap_or_else(spezado_app::today);
+            let from = from.unwrap_or_else(spezado_service::today);
             workspace.change_trade_tax(books, &owner, from, multiplier)?;
             match multiplier {
                 Some(m) => println!("trade tax at {m} % from {from}"),
@@ -1024,7 +1024,7 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
             }
             let payslip = match corrects {
                 Some(replaced) => {
-                    workspace.correction(books, &replaced, items, paid.unwrap_or_else(spezado_app::today))?
+                    workspace.correction(books, &replaced, items, paid.unwrap_or_else(spezado_service::today))?
                 }
                 None => {
                     let month = month.ok_or_else(|| anyhow!("a payslip needs --month"))?;
@@ -1047,7 +1047,7 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
         }
         Commands::Obligations { year, owner } => {
             let owner = choose_owner(workspace, books, owner)?;
-            let year = year.unwrap_or_else(|| spezado_app::today().year());
+            let year = year.unwrap_or_else(|| spezado_service::today().year());
             for o in workspace.obligations(books, &owner, year)? {
                 let due = o.due.map(|d| d.to_string()).unwrap_or_else(|| "–".into());
                 println!("{due:<12} {:<10} {} – {}  {}", o.id, o.from, o.to, o.name);
@@ -1286,7 +1286,7 @@ fn employment(workspace: &mut Workspace, books: &BooksId, action: Option<Employm
             let (_, persons) = workspace.get(books)?.events().parties();
             let names: BTreeMap<PartyId, String> =
                 persons.iter().map(|(id, p)| ((*id).clone(), p.name.clone())).collect();
-            for e in workspace.employments(books, &owner, spezado_app::today())? {
+            for e in workspace.employments(books, &owner, spezado_service::today())? {
                 let name = names.get(&e.employee).cloned().unwrap_or_default();
                 let end = e.end.map(|d| d.to_string()).unwrap_or_default();
                 println!("{}  {name}  {} – {end}", e.id, e.start);
@@ -1359,7 +1359,7 @@ fn employment(workspace: &mut Workspace, books: &BooksId, action: Option<Employm
                     household,
                 },
             };
-            let new = spezado_app::NewEmployment { owner, employee, start, end, number, born, de };
+            let new = spezado_service::NewEmployment { owner, employee, start, end, number, born, de };
             println!("{}", workspace.add_employment(books, new)?);
         }
     }

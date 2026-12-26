@@ -17,8 +17,8 @@ use axum::{
 use kernoid_codec::zip::ZipWriter;
 use librotenado::{AccountId, Booking, BooksId, Document, DocumentId, EntryReference, InvoiceSide, PartyId, Payload};
 use serde::Deserialize;
-use spezado_app::{OpenEntry, Source, Workspace, today};
 use spezado_core::Command;
+use spezado_service::{OpenEntry, Source, Workspace, today};
 use utoipa::IntoParams;
 
 use crate::{Api, ApiError, dto};
@@ -37,9 +37,9 @@ pub struct Waiting {
     proposal: Option<Booking>,
     since: Instant,
     /// The other party as a new contact, and whether it is the seller.
-    new_contact: Option<(spezado_app::ContactCard, bool)>,
+    new_contact: Option<(spezado_service::ContactCard, bool)>,
     /// What was read from a receipt, and the account it was paid from.
-    receipt: Option<(spezado_app::ReceiptReading, AccountId)>,
+    receipt: Option<(spezado_service::ReceiptReading, AccountId)>,
 }
 
 /// The routes of documents, the bank and the data transfer.
@@ -219,7 +219,7 @@ async fn read_document(
         let side = if query.side.as_deref() == Some("sale") { InvoiceSide::Sale } else { InvoiceSide::Purchase };
         let read = workspace.read_document(&books, &owner, &bytes, query.name.as_deref(), side, &payment)?;
         let names = names(workspace, &books, &owner)?;
-        let id = spezado_app::new_id::<DocumentId>().to_string();
+        let id = spezado_service::new_id::<DocumentId>().to_string();
         let result = dto::ReadDocument {
             pending: id.clone(),
             document: document_view(&read.document, false, &[&owner]),

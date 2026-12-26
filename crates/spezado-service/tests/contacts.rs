@@ -5,7 +5,7 @@
 use std::{fs, path::PathBuf};
 
 use librotenado::{InvoiceSide, MatchBy, PartyId, Person};
-use spezado_app::{ContactCard, ContactPerson, Customer, Party, Workspace, new_id};
+use spezado_service::{ContactCard, ContactPerson, Customer, Party, Workspace, new_id};
 
 const INVOICE: &[u8] = include_bytes!("data/01.01a-INVOICE_ubl.xml");
 
@@ -28,7 +28,7 @@ impl Drop for Scratch {
 
 fn books(scratch: &Scratch) -> (Workspace, librotenado::BooksId, PartyId) {
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",

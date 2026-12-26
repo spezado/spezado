@@ -5,8 +5,8 @@
 use std::{fs, path::PathBuf};
 
 use librotenado::{ChartTranslation, Depreciation, Money, PartyId, Person};
-use spezado_app::{NewAsset, Party, SimpleEntry, Workspace, new_id};
 use spezado_core::Command;
+use spezado_service::{NewAsset, Party, SimpleEntry, Workspace, new_id};
 
 /// A temporary directory, removed when dropped.
 struct Scratch(PathBuf);
@@ -33,7 +33,7 @@ fn eur(units: i128) -> Money {
 fn a_laptop_is_depreciated_reported_and_sold() {
     let scratch = Scratch::new("laptop");
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",

@@ -11,8 +11,8 @@ use axum::{
 use librotenado::payroll::{GermanEmployment, GermanInsurance, GermanTax, PayItem, PayItemKind, Payslip};
 use librotenado::{BooksId, Currency, Date, Decimal, Money, PartyId, Person};
 use serde::Deserialize;
-use spezado_app::{NewEmployment, Workspace, new_id, today};
 use spezado_core::{Command, format_amount, parse_amount};
+use spezado_service::{NewEmployment, Workspace, new_id, today};
 use utoipa::IntoParams;
 
 use crate::{Api, ApiError, dto};

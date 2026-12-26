@@ -16,7 +16,7 @@ use axum::{
 };
 use kernoid_codec::base64::URL_SAFE_NO_PAD;
 use serde_json::{Value, json};
-use spezado_app::{KeyPlace, Workspace};
+use spezado_service::{KeyPlace, Workspace};
 
 use crate::{
     Api, router,

@@ -25,7 +25,7 @@ use kernoid_config::{
     serve::{certificates::FileCertificates, forwarded, https, listener},
 };
 use serde::Deserialize;
-use spezado_app::{Author, Rights, ServerPerson, Workspace};
+use spezado_service::{Author, Rights, ServerPerson, Workspace};
 use tokio::sync::watch;
 use tokio_rustls::TlsAcceptor;
 

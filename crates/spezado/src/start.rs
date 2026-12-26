@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use librotenado::PartyId;
-use spezado_app::{Workspace, new_id};
+use spezado_service::{Workspace, new_id};
 
 /// The workspace directory: the one given, else `SPEZADO_DIR`, else `spezado` in the data directory of the system.
 pub fn directory(given: Option<PathBuf>) -> Result<PathBuf> {

@@ -13,7 +13,7 @@ use rustls::{
     ServerConfig,
     pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
 };
-use spezado_app::Workspace;
+use spezado_service::Workspace;
 
 use crate::ServeError;
 

@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use spezado_app::Workspace;
+use spezado_service::Workspace;
 
 /// The server on this device with an icon in the system tray or the menu bar.
 #[derive(Parser)]

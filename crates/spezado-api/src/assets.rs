@@ -8,8 +8,8 @@ use axum::{
 };
 use librotenado::{BooksId, Depreciation};
 use serde::Deserialize;
-use spezado_app::{NewAsset, Workspace, today};
 use spezado_core::parse_amount;
+use spezado_service::{NewAsset, Workspace, today};
 use utoipa::IntoParams;
 
 use crate::{Api, ApiError, dto};

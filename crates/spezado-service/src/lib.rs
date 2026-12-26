@@ -51,7 +51,7 @@ pub use invoicing::{
 pub use obligations::Obligation;
 pub use payroll::NewEmployment;
 pub use people::ServerPerson;
-pub use spezado_law_de::STATES as GERMAN_STATES;
+pub use spezado_law::de::STATES as GERMAN_STATES;
 pub use spezado_receipts::{Job as ReceiptJob, Reader as ReceiptReader, Reading as ReceiptReading, Vat as ReceiptVat};
 pub use spezado_store::{Author, KeyPlace, Member as SyncMember, RecoveryCode, Report as SyncReport, Rights};
 pub use workflows::{AccountChoice, ReadDocument, SimpleEntry, VatReturnDue, today};
@@ -292,7 +292,7 @@ impl Workspace {
 
     fn load(store: Store) -> Result<Self, AppError> {
         let device = store.device().clone();
-        let law: Vec<Box<dyn LawModule>> = vec![Box::new(spezado_law_de::Germany)];
+        let law: Vec<Box<dyn LawModule>> = vec![Box::new(spezado_law::de::Germany)];
         let clock = Clock::new(device.clone());
         let mut workspace = Workspace {
             store,

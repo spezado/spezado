@@ -23,8 +23,9 @@ terminal, the web app, the command line and the API.
 
 - `spezado-core` – pure: `Books` over librotenado's `EventSet`, `Command` → checked → one event payload, journal,
   review list. No I/O, no clock.
-- `spezado-law` / `spezado-law-de` – the `LawModule` trait and the German module (DATEV charts, tax table, reports
-  per year, VAT periods). Which national chart an owner works with is part of its configuration (librotenado 0008).
+- `spezado-law` – the `LawModule` trait and the modules: `de`, German law (DATEV charts, tax table, reports per year,
+  VAT periods; closed periods record it as `spezado-law-de`, its name as a crate). Which national chart an owner works
+  with is part of its configuration (librotenado 0008).
 - `spezado-store` – on kernoid's spaces (`Streams` over its SQLite store): one database for all books of a workspace,
   encrypted with SQLCipher; each set of books a space with the books' stream (librotenado's events alone) and the space
   stream (`Carried`: where the books and originals are, imported events). `folder.rs` the files, the key
@@ -33,9 +34,9 @@ terminal, the web app, the command line and the API.
   Tests make workspaces with `KeyPlace::Workspace` – never the key store of the machine – and use
   `spezado-test-relay`, kernoid's relay in memory.
 - `spezado-receipts` – the archive of receipts on `aktujo-sdk`: a space per books, reading (OCR), what a text says as a receipt,
-  search, locks; `vat.rs` divides a total by rates of VAT. `spezado-app/src/receipts.rs` makes the booking proposal and
+  search, locks; `vat.rs` divides a total by rates of VAT. `spezado-service/src/receipts.rs` makes the booking proposal and
   keeps the archive in step with the books, which carry the originals. The published aktujo, not its checkout.
-- `spezado-app` – `Workspace`: stamps (HLC, chain), stores and applies commands all or none, also across books;
+- `spezado-service` – `Workspace`: stamps (HLC, chain), stores and applies commands all or none, also across books;
   set-up, bookings across books (`transaction`), reports, export/import as JSON Lines; `opening.rs` opening balances
   against the opening balance sheet, `review.rs` the review list in words (German, English), `invoicing.rs` the
   seller's details and customers (settings per books), invoice numbers and invoices written as XRechnung (UBL).
@@ -44,7 +45,7 @@ terminal, the web app, the command line and the API.
   mapped to the key or row under it –, `form.rs` the forms and the account search, `i18n.rs` every text in
   English, the source, and German – a text missing a language does not build. The mouse is on by default, `m` switches it off (the
   terminal's own text selection then works without a modifier key).
-- `spezado-app/src/bank.rs` – statements imported (one database document each, a bank account per IBAN opened on
+- `spezado-service/src/bank.rs` – statements imported (one database document each, a bank account per IBAN opened on
   first sight), open entries with proposals (the payment booked before the statement – reversed and booked again
   on the bank account –, an unbooked invoice whose amount due matches, else the same party's last booking), booking
   entries, FinTS as a placeholder that waits for a product registration number (setting
@@ -60,7 +61,7 @@ terminal, the web app, the command line and the API.
   served alone.
   `server.rs`: `serve --server`, people instead of devices – sign-in by `kernoid-auth`, `asks` says for every route which
   right it takes (a route not named is closed: name new ones there), `WHO` carries the person to `Api::run`, which has the
-  workspace act for them; `spezado-app/src/people.rs` keeps people and rights, the store who wrote what (`WrittenFor`).
+  workspace act for them; `spezado-service/src/people.rs` keeps people and rights, the store who wrote what (`WrittenFor`).
 - `web/` – the web app: Svelte 5 + Vite without SvelteKit, TypeScript 6, pnpm, Node 26. `pnpm api` writes
   `src/lib/api-types.ts` from `api/openapi.json` (CI checks it is current), `pnpm check` (svelte-check, no
   warnings), `pnpm build` → `dist/`. Own small components (the account search is a WAI-ARIA combobox), texts in
@@ -72,7 +73,7 @@ terminal, the web app, the command line and the API.
 
 ## Architecture
 
-- **One core, many interfaces:** the terminal interface, the API and the command line work through `spezado-app`
+- **One core, many interfaces:** the terminal interface, the API and the command line work through `spezado-service`
   only. The web app (Svelte 5, TypeScript, served by the binary) and the Flutter apps use the API.
 - **Nothing invented twice:** what is not accounting comes from [kernoid](https://kernoid.dev) (MIT kit; the relay
   AGPL, a program of its own) – encryption, spaces, relay, storage, keys, codecs, HTTP and TLS –, what is a document

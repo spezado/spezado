@@ -4,8 +4,8 @@
 use std::{fs, path::PathBuf};
 
 use librotenado::{BooksId, ChartTranslation, InvoiceSide, Money, PartyId, Person};
-use spezado_app::{AppError, Party, SimpleEntry, Workspace, new_id, today};
 use spezado_core::Command;
+use spezado_service::{AppError, Party, SimpleEntry, Workspace, new_id, today};
 
 /// A temporary directory, removed when dropped.
 struct Scratch(PathBuf);
@@ -27,7 +27,7 @@ impl Drop for Scratch {
 /// A freelancer on a cash basis with quarterly VAT returns, in SKR 03 or SKR 04.
 fn freelancer(scratch: &Scratch, chart: &str) -> (Workspace, BooksId, PartyId) {
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": chart,

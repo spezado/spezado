@@ -42,11 +42,11 @@ Cargo, `minimumReleaseAge` in `web/pnpm-workspace.yaml` for pnpm. A fix for a se
 | Crate | What belongs there |
 |---|---|
 | `spezado-core` | the books: commands checked into events, queries, the review list – pure, no I/O |
-| `spezado-law`, `spezado-law-de` | the interface of law modules and the German one – facts in, what follows out |
+| `spezado-law` | the interface of law modules and the German one (`de`) – facts in, what follows out |
 | `spezado-receipts` | the archive of receipts on aktujo: reading, recognising, search, locks |
 | `spezado-store` | storage and synchronisation on kernoid's encrypted spaces |
-| `spezado-app` | the workspace every interface works through: stamping and storing events, workflows |
-| `spezado-tui`, `spezado-api`, `spezado` | the terminal interface, the API, the command line – thin, through `spezado-app` only |
+| `spezado-service` | the workspace every interface works through: stamping and storing events, workflows |
+| `spezado-tui`, `spezado-api`, `spezado` | the terminal interface, the API, the command line – thin, through `spezado-service` only |
 
 What other implementations need to read and write the same way – events, fields, review rules – belongs in the
 protocol, librotenado, not here.

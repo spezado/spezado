@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use librotenado::{BooksId, InvoiceSide, Money, Person};
-use spezado_app::{
+use spezado_service::{
     Customer, InvoiceFormat, InvoiceProfile, KeyPlace, NewInvoice, NewLine, Party, Rights, Workspace, new_id, today,
 };
 
@@ -253,7 +253,7 @@ fn books_are_shared_with_rights_and_members_removed() {
         to: to.parse().unwrap(),
         software: Default::default(),
     };
-    assert!(matches!(adviser.execute(&books, close("2026-01-31")), Err(spezado_app::AppError::ReadOnly(_))));
+    assert!(matches!(adviser.execute(&books, close("2026-01-31")), Err(spezado_service::AppError::ReadOnly(_))));
     assert!(adviser.invite(&books, Rights::Read, None).is_err(), "only who manages invites");
     bookkeeper.execute(&books, close("2026-01-31")).unwrap();
     bookkeeper.sync(&books).unwrap();

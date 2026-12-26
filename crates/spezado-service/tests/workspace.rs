@@ -4,15 +4,15 @@
 use std::{fs, path::PathBuf};
 
 use librotenado::{Booking, BooksId, ChartTranslation, Configuration, Money, PartyId, Person, Posting};
-use spezado_app::{AppError, Party, Workspace, new_id};
 use spezado_core::{Command, CommandError};
+use spezado_service::{AppError, Party, Workspace, new_id};
 
 /// A temporary directory, removed when dropped.
 struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("spezado-app-{name}-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("spezado-service-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         Scratch(path)
     }
@@ -76,7 +76,7 @@ fn booking(owner: &PartyId, date: &str, text: &str, lines: &[(&str, i128, Option
 /// A freelancer's books, set up in a new workspace.
 fn freelancer(scratch: &Scratch) -> (Workspace, BooksId, PartyId) {
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let configuration = configuration(&ada, Some("de-cash-basis"), true);
     let books = workspace.set_up(person(&ada, "Ada"), configuration).unwrap();
@@ -96,7 +96,7 @@ fn books_are_set_up_booked_and_found_again() {
     workspace.execute(&books, Command::Book(sale)).unwrap();
     assert!(workspace.review(&books).unwrap().is_empty(), "{:?}", workspace.review(&books));
     assert!(matches!(
-        Workspace::create_with(&scratch.0, "other".parse().unwrap(), spezado_app::KeyPlace::Workspace),
+        Workspace::create_with(&scratch.0, "other".parse().unwrap(), spezado_service::KeyPlace::Workspace),
         Err(AppError::WorkspaceExists(_))
     ));
     drop(workspace);
@@ -177,7 +177,7 @@ fn books_travel_as_json_lines() {
 
     let other = Scratch::new("import");
     let mut phone =
-        Workspace::create_with(&other.0, "phone".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&other.0, "phone".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     assert_eq!(phone.import(&exported).unwrap(), (books.clone(), 6));
     assert_eq!(phone.import(&exported).unwrap(), (books.clone(), 0));
     assert_eq!(phone.get(&books).unwrap().events(), workspace.get(&books).unwrap().events());

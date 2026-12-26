@@ -3,7 +3,7 @@
 
 use librotenado::AccountKind;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use spezado_app::AccountChoice;
+use spezado_service::AccountChoice;
 
 use crate::i18n::Text;
 

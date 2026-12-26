@@ -6,8 +6,8 @@ use std::{fs, path::PathBuf};
 
 use librotenado::payroll::{GermanEmployment, PayItem, PayItemKind};
 use librotenado::{BooksId, Money, Organisation, PartyId, Person};
-use spezado_app::{NewEmployment, Party, Workspace, new_id};
 use spezado_core::Command;
+use spezado_service::{NewEmployment, Party, Workspace, new_id};
 
 struct Scratch(PathBuf);
 
@@ -31,7 +31,7 @@ fn eur(units: i128) -> Money {
 
 fn set_up(scratch: &Scratch) -> (Workspace, BooksId, PartyId, PartyId) {
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let owner: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": owner.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",

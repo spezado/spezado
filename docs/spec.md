@@ -86,11 +86,10 @@ One core, three roles, one protocol:
 | Crate | Content |
 |---|---|
 | `spezado-core` | the books over librotenado's event set; commands checked into events; journal and review list – pure, no I/O |
-| `spezado-law` | the interface of law modules: facts of an owner in, charts, tax codes, reports and periods out |
-| `spezado-law-de` | German law |
+| `spezado-law` | the interface of law modules: facts of an owner in, charts, tax codes, reports and periods out; German law as its module `de` |
 | `spezado-store` | each set of books as an encrypted space of kernoid's: events, originals, settings, sharing |
-| `spezado-app` | the workspace: stamping, storing and applying commands all or none, workflows, reports, export and import |
-| `spezado-tui`, `spezado-api` | the terminal interface and the API, through `spezado-app` only |
+| `spezado-service` | the workspace: stamping, storing and applying commands all or none, workflows, reports, export and import |
+| `spezado-tui`, `spezado-api` | the terminal interface and the API, through `spezado-service` only |
 | `spezado` | the binary: the command line, `tui`, `serve` |
 
 ## 6. Law as modules

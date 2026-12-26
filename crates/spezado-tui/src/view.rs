@@ -265,16 +265,16 @@ fn draw_tab(frame: &mut Frame, app: &App, area: Rect, hits: &mut Hits) {
             }
             let rows = app.view.open_entries.iter().map(|item| {
                 let proposal = match item.suggestion.as_ref().map(|s| &s.source) {
-                    Some(spezado_app::Source::Invoice { number, .. }) => {
+                    Some(spezado_service::Source::Invoice { number, .. }) => {
                         format!("→ {} {}", t(Text::FromInvoice), number.as_deref().unwrap_or(""))
                     }
-                    Some(spezado_app::Source::History(_)) => {
+                    Some(spezado_service::Source::History(_)) => {
                         let booking = &item.suggestion.as_ref().expect("a suggestion").booking;
                         let counter = booking.postings.iter().find(|p| Some(&p.account) != item.account.as_ref());
                         let label = counter.map(|p| app.account_label(&p.account)).unwrap_or_default();
                         format!("→ {} {}", t(Text::AsBefore), label.trim())
                     }
-                    Some(spezado_app::Source::Booked(_)) => {
+                    Some(spezado_service::Source::Booked(_)) => {
                         let booking = &item.suggestion.as_ref().expect("a suggestion").booking;
                         format!("→ {} {}", t(Text::BookedBefore), booking.text)
                     }

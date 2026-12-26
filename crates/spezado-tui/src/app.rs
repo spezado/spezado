@@ -8,11 +8,11 @@ use librotenado::{
     Money, Names, PartyId, Person, Posting, SubmissionState, SubmissionStatus,
 };
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use spezado_app::{
+use spezado_core::{Command, JournalEntry};
+use spezado_service::{
     AccountChoice, AppError, FilingItem, GERMAN_STATES, OpenEntry, Party, ReadDocument, SimpleEntry, Source,
     Suggestion, Workspace, new_id, today,
 };
-use spezado_core::{Command, JournalEntry};
 
 use crate::{
     form::{Field, Form, Outcome, resolve},
@@ -159,9 +159,9 @@ pub struct Proposal {
     /// Date and text, to change before booking.
     pub form: Form,
     /// The other party of an e-invoice read as a new contact, kept when chosen; and whether it is the seller.
-    pub new_contact: Option<(spezado_app::ContactCard, bool)>,
+    pub new_contact: Option<(spezado_service::ContactCard, bool)>,
     /// What was read from a receipt, and the account it was paid from: the account of expense can be changed.
-    pub receipt: Option<(spezado_app::ReceiptReading, AccountId)>,
+    pub receipt: Option<(spezado_service::ReceiptReading, AccountId)>,
 }
 
 /// What is on the screen besides the tab.
@@ -207,7 +207,7 @@ pub struct View {
     pub search: String,
     pub listed: Vec<Document>,
     /// The customers and suppliers of the owner.
-    pub contacts: Vec<spezado_app::ContactCard>,
+    pub contacts: Vec<spezado_service::ContactCard>,
     /// The employments of the owner, and the payslips of the year with the name of the employee.
     pub employments: Vec<(librotenado::payroll::EmploymentId, String)>,
     pub payslips: Vec<(String, librotenado::payroll::Payslip)>,
@@ -412,7 +412,7 @@ impl<'w> App<'w> {
         let mut codes = vec![(self.t(Text::NoTax).to_owned(), String::new())];
         if let Ok(configuration) = events.configuration(&owner, date).ok_or(()) {
             let small = configuration.vat.as_ref().is_some_and(|vat| vat.scheme.as_str() == "de-small-business");
-            for code in spezado_app::BOOKING_TAX_CODES {
+            for code in spezado_service::BOOKING_TAX_CODES {
                 if small && code.starts_with("de-out-") && code != "de-out-small-business" {
                     continue;
                 }
@@ -565,7 +565,7 @@ impl App<'_> {
                 self.mode = Mode::Form(Purpose::Customer, Form::new(Text::NewCustomer, fields));
             }
             KeyCode::Char('k') if self.tab == Tab::Contacts => {
-                let form = self.contact_form(&spezado_app::ContactCard { customer: true, ..Default::default() });
+                let form = self.contact_form(&spezado_service::ContactCard { customer: true, ..Default::default() });
                 self.mode = Mode::Form(Purpose::Contact(String::new()), form);
             }
             KeyCode::Char('r') if self.tab == Tab::Documents => {
@@ -582,7 +582,7 @@ impl App<'_> {
                 }
                 let option = |text: Text, value: &str| (self.t(text).to_owned(), value.to_owned());
                 let names = Names::v0_1(self.lang.code());
-                let mut invoice_codes: Vec<(String, String)> = spezado_app::INVOICE_TAX_CODES
+                let mut invoice_codes: Vec<(String, String)> = spezado_service::INVOICE_TAX_CODES
                     .iter()
                     .map(|(code, _)| {
                         (names.as_ref().and_then(|n| n.get(code)).unwrap_or(code).to_owned(), (*code).to_owned())
@@ -641,7 +641,7 @@ impl App<'_> {
             }
             KeyCode::Char('v') if self.tab == Tab::Overview && self.view.relay.is_some() => {
                 let Some(books) = self.books.clone() else { return };
-                match self.workspace.invite(&books, spezado_app::Rights::Manage, None) {
+                match self.workspace.invite(&books, spezado_service::Rights::Manage, None) {
                     Ok(invitation) => {
                         let lines = vec![invitation, String::new(), self.t(Text::InvitationHelp).to_owned()];
                         self.mode = Mode::Notice(Text::Invitation, lines);
@@ -1148,7 +1148,7 @@ impl App<'_> {
                 let books = self.books.clone().ok_or("no books")?;
                 let value = |label: Text| form.field(label).value.trim().to_owned();
                 let optional = |label: Text| Some(value(label)).filter(|v| !v.is_empty());
-                let customer = spezado_app::Customer {
+                let customer = spezado_service::Customer {
                     id: String::new(),
                     name: value(Text::Name),
                     street: value(Text::Street),
@@ -1172,13 +1172,13 @@ impl App<'_> {
                 let mut persons = earlier.persons.clone();
                 match (optional(Text::Contact), persons.first_mut()) {
                     (Some(name), Some(first)) => first.name = name,
-                    (Some(name), None) => persons.push(spezado_app::ContactPerson { name, ..Default::default() }),
+                    (Some(name), None) => persons.push(spezado_service::ContactPerson { name, ..Default::default() }),
                     (None, Some(_)) => {
                         persons.remove(0);
                     }
                     (None, None) => {}
                 }
-                let card = spezado_app::ContactCard {
+                let card = spezado_service::ContactCard {
                     id: id.clone(),
                     name: value(Text::Name),
                     customer: kind != "supplier",
@@ -1207,7 +1207,7 @@ impl App<'_> {
                 if name.is_empty() {
                     return Err(self.t(Text::Invalid).to_owned());
                 }
-                let employee: PartyId = spezado_app::new_id();
+                let employee: PartyId = spezado_service::new_id();
                 let person: librotenado::Person =
                     serde_json::from_value(serde_json::json!({"id": employee.as_str(), "name": name}))
                         .map_err(|e| e.to_string())?;
@@ -1230,7 +1230,7 @@ impl App<'_> {
                 let de: librotenado::payroll::GermanEmployment =
                     serde_json::from_value(serde_json::json!({ "tax": tax, "insurance": insurance }))
                         .map_err(|e| e.to_string())?;
-                let new = spezado_app::NewEmployment {
+                let new = spezado_service::NewEmployment {
                     owner,
                     employee,
                     start: self.date(form, Text::Date)?,
@@ -1284,7 +1284,7 @@ impl App<'_> {
                     "pool" => librotenado::Depreciation::Pool,
                     _ => librotenado::Depreciation::None,
                 };
-                let new = spezado_app::NewAsset {
+                let new = spezado_service::NewAsset {
                     owner,
                     name: form.field(Text::Name).value.trim().to_owned(),
                     account: self.account(&form.field(Text::Account).value)?,
@@ -1524,7 +1524,7 @@ impl App<'_> {
     fn profile_form(&self) -> Form {
         let profile =
             self.books.as_ref().and_then(|b| self.workspace.invoice_profile(b).ok().flatten()).unwrap_or_else(|| {
-                spezado_app::InvoiceProfile {
+                spezado_service::InvoiceProfile {
                     name: self.view.owner_name.clone(),
                     country: "DE".into(),
                     payment_days: 14,
@@ -1554,7 +1554,7 @@ impl App<'_> {
         let books = self.books.clone().ok_or("no books")?;
         let value = |label: Text| form.field(label).value.trim().to_owned();
         let optional = |label: Text| Some(value(label)).filter(|v| !v.is_empty());
-        let profile = spezado_app::InvoiceProfile {
+        let profile = spezado_service::InvoiceProfile {
             name: value(Text::Name),
             street: value(Text::Street),
             postcode: value(Text::Postcode),
@@ -1588,14 +1588,14 @@ impl App<'_> {
             .parse::<librotenado::Decimal>()
             .map_err(|_| format!("{}: {}", self.t(Text::Quantity), self.t(Text::Invalid)))?;
         let tax = form.field(Text::TaxCode).get();
-        let line = spezado_app::NewLine {
+        let line = spezado_service::NewLine {
             name: form.field(Text::Service).value.trim().to_owned(),
             quantity,
             unit: form.field(Text::Unit).get().to_owned(),
             price: self.amount(&form.field(Text::UnitPrice).value)?,
             tax: if tax.is_empty() { None } else { Some(tax.parse().map_err(|_| self.t(Text::Invalid))?) },
         };
-        let invoice = spezado_app::NewInvoice {
+        let invoice = spezado_service::NewInvoice {
             customer: form.field(Text::Customer).get().to_owned(),
             date: self.date(form, Text::Date)?,
             delivery: None,
@@ -1603,9 +1603,9 @@ impl App<'_> {
             note: None,
             exemption: None,
             format: if form.field(Text::InvoiceFile).get() == "zugferd" {
-                spezado_app::InvoiceFormat::Zugferd
+                spezado_service::InvoiceFormat::Zugferd
             } else {
-                spezado_app::InvoiceFormat::XRechnung
+                spezado_service::InvoiceFormat::XRechnung
             },
         };
         let written = self.workspace.issue_invoice(&books, &owner, &invoice).map_err(|e| e.to_string())?;
@@ -1686,7 +1686,7 @@ impl App<'_> {
     }
 
     /// The form of a contact, filled with what is known of it.
-    fn contact_form(&self, card: &spezado_app::ContactCard) -> Form {
+    fn contact_form(&self, card: &spezado_service::ContactCard) -> Form {
         let kinds = vec![
             (self.t(Text::Customer).to_owned(), "customer".to_owned()),
             (self.t(Text::Supplier).to_owned(), "supplier".to_owned()),

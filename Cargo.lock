@@ -5185,8 +5185,8 @@ dependencies = [
  "png",
  "serde_json",
  "spezado-api",
- "spezado-app",
  "spezado-core",
+ "spezado-service",
  "spezado-tui",
  "tao",
  "tokio",
@@ -5213,38 +5213,14 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
- "spezado-app",
  "spezado-core",
+ "spezado-service",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
  "tokio-stream",
  "tower",
  "utoipa",
-]
-
-[[package]]
-name = "spezado-app"
-version = "0.4.0"
-dependencies = [
- "axum",
- "jiff",
- "kernoid-base",
- "kernoid-crypt",
- "kernoid-spaces",
- "krilla",
- "librotenado",
- "rustybuzz",
- "serde",
- "serde_json",
- "spezado-core",
- "spezado-law",
- "spezado-law-de",
- "spezado-receipts",
- "spezado-store",
- "spezado-test-relay",
- "thiserror 2.0.21",
- "tokio",
 ]
 
 [[package]]
@@ -5261,15 +5237,7 @@ name = "spezado-law"
 version = "0.4.0"
 dependencies = [
  "librotenado",
-]
-
-[[package]]
-name = "spezado-law-de"
-version = "0.4.0"
-dependencies = [
- "librotenado",
  "serde_json",
- "spezado-law",
 ]
 
 [[package]]
@@ -5280,6 +5248,29 @@ dependencies = [
  "aktujo-sdk",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "spezado-service"
+version = "0.4.0"
+dependencies = [
+ "axum",
+ "jiff",
+ "kernoid-base",
+ "kernoid-crypt",
+ "kernoid-spaces",
+ "krilla",
+ "librotenado",
+ "rustybuzz",
+ "serde",
+ "serde_json",
+ "spezado-core",
+ "spezado-law",
+ "spezado-receipts",
+ "spezado-store",
+ "spezado-test-relay",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]
@@ -5318,8 +5309,8 @@ dependencies = [
  "librotenado",
  "ratatui",
  "serde_json",
- "spezado-app",
  "spezado-core",
+ "spezado-service",
  "spezado-test-relay",
  "thiserror 2.0.21",
 ]

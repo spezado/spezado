@@ -8,8 +8,8 @@ use axum::{
     routing::{delete, get, post},
 };
 use librotenado::BooksId;
-use spezado_app::Rights;
-use spezado_app::SyncReport;
+use spezado_service::Rights;
+use spezado_service::SyncReport;
 
 use crate::{Api, ApiError, dto};
 

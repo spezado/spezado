@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The interface of spezado's law modules.
+//! The interface of spezado's law modules, and the modules: [`de`], German law.
 //!
 //! A law module is a pure function of facts: who the owner is and how it keeps its books (spec part 0008 of
 //! librotenado) go in; what follows from that comes out – the national charts it may use, the tax codes, the
@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 use librotenado::{
     AccountId, Chart, ChartTranslation, Configuration, Country, Date, FilingKind, ReportMapping, TaxCode, TaxTable,
 };
+
+pub mod de;
 
 /// What a law module needs to know about an owner, on a date.
 #[derive(Debug, Clone, Copy)]

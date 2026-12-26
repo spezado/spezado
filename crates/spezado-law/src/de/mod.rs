@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! German law for spezado – a first cut: the DATEV standard charts, the German tax codes, the VAT return, the
+//! German law – a first cut: the DATEV standard charts, the German tax codes, the VAT return, the
 //! recapitulative statement, the income statement on a cash basis and the HGB statements, and the periods of advance
 //! VAT returns. The data comes from librotenado; the rules of what applies when are here. All of it is a draft for
 //! review by tax advisers.
@@ -11,12 +11,12 @@
 
 use std::collections::BTreeMap;
 
+use crate::{Facts, LawModule, Report, ReportBasis, StandardAccounts};
 use librotenado::{
     AccountId, Chart, ChartTranslation, Date, FilingKind, ReportMapping, ReturnPeriod, TaxSubject, TaxTable,
 };
-use spezado_law::{Facts, LawModule, Report, ReportBasis, StandardAccounts};
 
-use crate::holidays::{next_day, weekday};
+use self::holidays::{next_day, weekday};
 
 mod holidays;
 
@@ -46,7 +46,8 @@ pub struct Germany;
 
 impl LawModule for Germany {
     fn name(&self) -> &'static str {
-        env!("CARGO_PKG_NAME")
+        // Closed periods record it: it stays what it was when the module was a crate of its own.
+        "spezado-law-de"
     }
 
     fn version(&self) -> &'static str {

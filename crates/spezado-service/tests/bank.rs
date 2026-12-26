@@ -5,8 +5,8 @@
 use std::{fs, path::PathBuf};
 
 use librotenado::{ChartTranslation, InvoiceSide, Money, PartyId, Person, StatementProblem};
-use spezado_app::{AppError, Party, Source, Workspace, new_id};
 use spezado_core::{Command, CommandError, Issue};
+use spezado_service::{AppError, Party, Source, Workspace, new_id};
 
 const OCTOBER: &[u8] = include_bytes!("data/statement-001.08.xml");
 const MID_OCTOBER: &[u8] = include_bytes!("data/statement-001.02.xml");
@@ -32,7 +32,7 @@ impl Drop for Scratch {
 
 fn freelancer(scratch: &Scratch) -> (Workspace, librotenado::BooksId, PartyId) {
     let mut workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let ada: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",
@@ -72,7 +72,7 @@ fn a_year_of_bank_entries() {
     let again = workspace.import_statements(&books, &ada, OCTOBER, None, None).unwrap();
     assert_eq!((again.documents.len(), again.known), (0, 1));
     let bank = workspace.bank_account(&books, "DE89 3704 0044 0532 0130 00").unwrap().expect("opened for the IBAN");
-    let choices = workspace.account_choices(&books, &ada, spezado_app::today(), "de").unwrap();
+    let choices = workspace.account_choices(&books, &ada, spezado_service::today(), "de").unwrap();
     assert_eq!(choices.iter().find(|c| c.id == bank).unwrap().name, "Bank DE89370400440532013000");
     let open = workspace.open_entries(&books, &ada).unwrap();
     assert_eq!(open.len(), 3);
@@ -242,7 +242,7 @@ fn a_payment_booked_before_the_statement_is_matched_to_its_entry() {
     let (mut workspace, books, ada) = freelancer(&scratch);
     let skr03 = ChartTranslation::de_skr03();
     // The telephone bill paid from the bank and booked on the 14th, before the statement came.
-    let entry = spezado_app::SimpleEntry {
+    let entry = spezado_service::SimpleEntry {
         attributed: None,
         owner: ada.clone(),
         date: "2026-10-14".parse().unwrap(),

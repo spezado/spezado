@@ -10,7 +10,7 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use spezado_app::Workspace;
+use spezado_service::Workspace;
 use tower::ServiceExt;
 
 use crate::{Api, router, utoipa_openapi};
@@ -58,7 +58,7 @@ pub(crate) async fn send(
 fn setup() -> (Scratch, Api, Router) {
     let scratch = Scratch::new(&format!("{:?}", std::thread::current().id()).replace(['(', ')'], ""));
     let workspace =
-        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let api = Api::new(workspace);
     let app = router(api.clone());
     (scratch, api, app)
@@ -290,7 +290,7 @@ async fn download(app: &Router, uri: &str, token: &str) -> (StatusCode, String, 
     (status, kind, response.into_body().collect().await.unwrap().to_bytes().to_vec())
 }
 
-const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../spezado-app/tests/data/");
+const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../spezado-service/tests/data/");
 
 #[tokio::test]
 async fn documents_and_the_bank_through_the_api() {
@@ -543,7 +543,7 @@ async fn invoices_through_the_api() {
 fn the_certificate_is_kept_for_its_host() {
     let scratch = Scratch::new("tls");
     let workspace =
-        Workspace::create_with(&scratch.0, "server".parse().unwrap(), spezado_app::KeyPlace::Workspace).unwrap();
+        Workspace::create_with(&scratch.0, "server".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let (_, first) = crate::tls::configuration(&workspace, "spezado.test").unwrap();
     let (_, again) = crate::tls::configuration(&workspace, "spezado.test").unwrap();
     assert!(first.starts_with("sha256:") && first.len() == 7 + 64);

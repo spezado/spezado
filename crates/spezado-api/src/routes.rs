@@ -12,8 +12,8 @@ use axum::{
 use futures_util::Stream;
 use librotenado::{AccountId, Booking, BooksId, Date, Money, Names, PartyId, Person, Posting};
 use serde::Deserialize;
-use spezado_app::{Party, SimpleEntry, Workspace, today};
 use spezado_core::{Command, parse_amount};
+use spezado_service::{Party, SimpleEntry, Workspace, today};
 use tokio_stream::wrappers::BroadcastStream;
 use utoipa::{IntoParams, OpenApi};
 
@@ -152,7 +152,7 @@ pub fn protected() -> Router<Api> {
 async fn regions(Query(query): Query<LangQuery>) -> Json<Vec<dto::RegionView>> {
     let english = query.lang.as_deref() == Some("en");
     Json(
-        spezado_app::GERMAN_STATES
+        spezado_service::GERMAN_STATES
             .iter()
             .map(|(code, de, en)| dto::RegionView {
                 code: (*code).into(),
@@ -324,7 +324,7 @@ async fn books(State(api): State<Api>) -> Result<Json<Vec<dto::BooksSummary>>, A
 async fn set_up(State(api): State<Api>, Json(setup): Json<dto::SetUp>) -> Result<Json<dto::BooksSummary>, ApiError> {
     let summary = api
         .run(move |workspace| {
-            let id: PartyId = spezado_app::new_id();
+            let id: PartyId = spezado_service::new_id();
             let period = if setup.vat_scheme == "de-small-business" { "year" } else { setup.vat_period.as_str() };
             let mut configuration = serde_json::json!({
                 "owner": id.as_str(), "from": setup.from, "currency": "EUR", "year_start": 1,
@@ -558,7 +558,7 @@ async fn tax_codes(
             .configuration(&owner, today())
             .and_then(|c| c.vat.as_ref())
             .is_some_and(|vat| vat.scheme.as_str() == "de-small-business");
-        let codes = spezado_app::BOOKING_TAX_CODES;
+        let codes = spezado_service::BOOKING_TAX_CODES;
         Ok(Json(
             codes
                 .iter()
@@ -959,7 +959,7 @@ async fn change_income_tax(
                     None => Ok(0),
                 }
             };
-            let facts = spezado_app::IncomeFacts {
+            let facts = spezado_service::IncomeFacts {
                 joint: request.joint,
                 other_income: units(&request.other_income)?,
                 deductions: units(&request.deductions)?,
@@ -1037,7 +1037,7 @@ async fn change_profit_tax(
                     None => Ok(None),
                 }
             };
-            let facts = spezado_app::ProfitFacts {
+            let facts = spezado_service::ProfitFacts {
                 income_losses: units(&request.income_losses)?.unwrap_or(0),
                 trade_losses: units(&request.trade_losses)?.unwrap_or(0),
                 land_reduction: units(&request.land_reduction)?.unwrap_or(0),
