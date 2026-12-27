@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use spezado_core::Command;
 use spezado_law::{Facts, ReportBasis};
 
-use crate::{AppError, BooksId, PartyId, Workspace, new_id, today};
+use crate::{AppError, BooksId, KeyPlace, PartyId, Workspace, new_id, today, wanted_key_place};
 
 /// The setting of a country's adapter, in the workspace: `adapter:DE`.
 fn setting_key(country: Country) -> String {
@@ -36,6 +36,15 @@ struct AdapterSetting {
     token_in: Option<String>,
 }
 
+impl AdapterSetting {
+    /// Where the key store has the token: of a workspace before 0.4, whose device had the name without the `-2`
+    /// (spezado-store). `None` if the token is in the setting.
+    fn key_store_account(&self, country: Country, device: &str) -> Option<String> {
+        (self.token_in.as_deref() == Some("keychain"))
+            .then(|| format!("adapter {country} {}", device.strip_suffix("-2").unwrap_or(device)))
+    }
+}
+
 /// A filing of a set of books and where it stands.
 #[derive(Debug, Clone)]
 pub struct FilingItem {
@@ -51,7 +60,8 @@ pub struct FilingItem {
 
 impl Workspace {
     /// Sets the adapter that submits filings in `country`: its address and the token this device authenticates
-    /// itself with (a bearer token, spec part 0007). The token goes into the key store if it takes it.
+    /// itself with (a bearer token, spec part 0007), kept in the encrypted database. One that a build before 0.4 put
+    /// into the key store is removed there; if the key store refuses, it stays, and the adapter is set all the same.
     pub fn set_adapter(&mut self, country: Country, url: &str, token: &str) -> Result<(), AppError> {
         let url = url.trim().trim_end_matches('/');
         if !(url.starts_with("https://") || url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost"))
@@ -61,9 +71,16 @@ impl Workspace {
         if token.is_empty() {
             return Err(AppError::Adapter("an adapter needs a token".into()));
         }
+        let before = self.adapter_setting(country).ok().flatten();
         let setting = AdapterSetting { url: url.to_owned(), token: token.to_owned(), token_in: None };
         let json = serde_json::to_string(&setting).map_err(|e| AppError::Adapter(e.to_string()))?;
-        Ok(self.store.set_setting(None, &setting_key(country), &json)?)
+        self.store.set_setting(None, &setting_key(country), &json)?;
+        if let Some(account) = before.and_then(|b| b.key_store_account(country, self.device.as_str()))
+            && matches!(wanted_key_place(), KeyPlace::Keychain)
+        {
+            let _ = keystore::delete("spezado", &account);
+        }
+        Ok(())
     }
 
     /// The address of the adapter that submits filings in `country`, if one is set.
@@ -289,17 +306,12 @@ impl Workspace {
     ) -> Result<SubmissionStatus, AppError> {
         let setting =
             self.adapter_setting(country)?.ok_or_else(|| AppError::Adapter(format!("no adapter set for {country}")))?;
-        let token = match setting.token_in.as_deref() {
-            // Of a workspace before 0.4, whose device had the name without the `-2` (spezado-store).
-            Some("keychain") => {
-                let device = self.device.as_str();
-                let account = format!("adapter {country} {}", device.strip_suffix("-2").unwrap_or(device));
-                keystore::get("spezado", &account)
-                    .map_err(|e| AppError::Adapter(format!("its token could not be read: {e}")))?
-                    .and_then(|secret| String::from_utf8(secret).ok())
-                    .ok_or_else(|| AppError::Adapter("set the adapter again: its token is not on this device".into()))?
-            }
-            _ => setting.token.clone(),
+        let token = match setting.key_store_account(country, self.device.as_str()) {
+            Some(account) => keystore::get("spezado", &account)
+                .map_err(|e| AppError::Adapter(format!("its token could not be read: {e}")))?
+                .and_then(|secret| String::from_utf8(secret).ok())
+                .ok_or_else(|| AppError::Adapter("set the adapter again: its token is not on this device".into()))?,
+            None => setting.token.clone(),
         };
         let authorization = format!("Bearer {token}");
         let mut headers = vec![("Authorization", authorization.as_str())];
@@ -379,5 +391,22 @@ impl Workspace {
         commands.push((books.clone(), Command::RecordFiling { filing, state: status.state, documents }));
         self.execute_all(commands)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Only a token of before 0.4 is looked for in the key store, and removed there, under the device's name of then.
+    #[test]
+    fn the_token_of_before_0_4_is_found_in_the_key_store() {
+        let country: Country = "DE".parse().unwrap();
+        let setting = |json: &str| serde_json::from_str::<AdapterSetting>(json).unwrap();
+        let old = setting(r#"{"url":"https://a.example","token_in":"keychain"}"#);
+        assert_eq!(old.key_store_account(country, "laptop-2").as_deref(), Some("adapter DE laptop"));
+        assert_eq!(old.key_store_account(country, "laptop").as_deref(), Some("adapter DE laptop"));
+        let new = setting(r#"{"url":"https://a.example","token":"t"}"#);
+        assert_eq!(new.key_store_account(country, "laptop-2"), None);
     }
 }

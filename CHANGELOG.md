@@ -19,6 +19,8 @@ workspace encrypted on the device. Still a preview: the German mappings are draf
   sync recover` takes instead of `--books` (API: `space` in the answer of `/sync/start` and in `/sync/recover`, `key`,
   `rejected`). What fails for one set of books no longer keeps the others from synchronising. The relay reads the
   names devices join with.
+- The keys that 0.3 kept in the key store of the system for synchronised books are no longer used and stay there; they
+  can be removed by hand: the entries of the service `spezado` whose account is a set of books and the device's name.
 
 ### Receipts, documents and contacts
 
