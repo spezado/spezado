@@ -2,7 +2,7 @@
 // The client of spezado's API, typed from api/openapi.json, with the token of this device – or, on a server, the cookie of
 // whoever signed in, which the browser sends by itself.
 
-import createClient, { type Middleware } from "openapi-fetch";
+import { createClient, type Middleware } from "@kernoid/sdk/openapi";
 import type { components, paths } from "./api-types";
 
 export type Schemas = components["schemas"];

@@ -4,3 +4,6 @@
 # minimumReleaseAgeExclude.
 savePrefix: ""
 minimumReleaseAge: 20160
+# kernoid's SDK is of the same house and is released with the crates this program needs.
+minimumReleaseAgeExclude:
+  - "@kernoid/sdk"
