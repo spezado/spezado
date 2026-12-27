@@ -30,6 +30,7 @@ while read -r crate said; do
 done < <(awk -F'"' '/^name = /{ name = $2; own = 1 } /^source = /{ own = 0 } /^version = /{ said = $2 }
     /^$/ && own && name { print name, said; name = "" } END { if (own && name) print name, said }' Cargo.lock)
 says api/openapi.json info.version "$(jq -r .info.version api/openapi.json)"
+says web/package.json version "$(jq -r .version web/package.json)"
 
 # The version has its section in the changelog, the newest, with the day of the release and something in it.
 heading=$(grep '^## ' CHANGELOG.md | grep -v -m 1 '^## \[Unreleased\]' || true)
