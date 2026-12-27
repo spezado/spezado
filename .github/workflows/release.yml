@@ -118,6 +118,19 @@ jobs:
           pnpm build
       - name: Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install && rustup target add ${{ matrix.target }}
+      # Compilers write the paths of source files into a program, OpenSSL and AWS-LC where they were built, and the home
+      # directory of a Mac of our own names a person: the crates and the build lie outside of it, the checkout gets
+      # another name. Not with CFLAGS: OpenSSL writes those into the program, too.
+      - name: No home directory in the programs
+        if: runner.os == 'macOS'
+        run: |
+          outside=$(mktemp -d /private/tmp/spezado-build.XXXXXX)
+          {
+            echo "OUTSIDE=$outside"
+            echo "CARGO_HOME=$outside/cargo"
+            echo "CARGO_TARGET_DIR=$outside/target"
+            echo "RUSTFLAGS=$RUSTFLAGS --remap-path-prefix=$HOME=/home"
+          } >> "$GITHUB_ENV"
       - name: Binary
         # With the menu bar or the system tray on macOS and Windows; on Linux it would need GTK even on servers.
         env:
@@ -126,6 +139,12 @@ jobs:
           features=()
           case "$TARGET" in *linux*) ;; *) features=(--features tray) ;; esac
           cargo build --release --locked -p spezado --target "$TARGET" ${features[@]+"${features[@]}"}
+      - name: No home directory is left in them
+        if: runner.os == 'macOS'
+        run: |
+          program="$CARGO_TARGET_DIR/${{ matrix.target }}/release/spezado"
+          [ -f "$program" ] || { echo "::error::$program is missing"; exit 1; }
+          if grep -qaF "$HOME" "$program"; then echo "::error::spezado names the home directory"; exit 1; fi
       - name: Pack, with a checksum
         env:
           TARGET: ${{ matrix.target }}
@@ -134,11 +153,11 @@ jobs:
           mkdir "$name" out
           cp -R LICENSE LICENSES README.md CHANGELOG.md "$name/"
           if [[ "$TARGET" == *windows* ]]; then
-            cp "target/$TARGET/release/spezado.exe" "target/$TARGET/release/spezado-tray.exe" "$name/"
+            cp "${CARGO_TARGET_DIR:-target}/$TARGET/release/spezado.exe" "${CARGO_TARGET_DIR:-target}/$TARGET/release/spezado-tray.exe" "$name/"
             7z a -tzip "out/$name.zip" "$name" > /dev/null
             archive="$name.zip"
           else
-            cp "target/$TARGET/release/spezado" "$name/"
+            cp "${CARGO_TARGET_DIR:-target}/$TARGET/release/spezado" "$name/"
             tar -czf "out/$name.tar.gz" "$name"
             archive="$name.tar.gz"
           fi
@@ -150,6 +169,9 @@ jobs:
           path: out/*
           retention-days: 7
           if-no-files-found: error
+      # A Mac of our own keeps what a job leaves.
+      - if: always() && runner.os == 'macOS' && env.OUTSIDE != ''
+        run: rm -rf "$OUTSIDE"
 
   # The one approval of a release, before anything carries its version in public.
   approve:
