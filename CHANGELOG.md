@@ -32,7 +32,7 @@
   `spezado-service`, `spezado-law-de` the module `de` of `spezado-law`. Closed periods name the German module
   `spezado-law-de` as before. `spezado-test-relay` is gone: the tests take their relay from `kernoid-relay`, feature
   `testing`.
-- On the next kernoid, aktujo and librotenado: `kernoid-core` and `kernoid-runtime` in place of `kernoid-base` and
+- On kernoid 0.11, aktujo 0.8 and librotenado 0.26: `kernoid-core` and `kernoid-runtime` in place of `kernoid-base` and
   `kernoid-config`, `aktujo-service` in place of `aktujo-sdk`.
 
 - **Payroll and taxes in the web app and the terminal:** the pages *Payroll* (employees, payslips computed and booked,
