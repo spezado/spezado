@@ -696,9 +696,9 @@ fn arguments(given: Vec<OsString>) -> Result<Cli, Stop> {
     if let Commands::Payslip { employment, month, corrects: None, .. } = &cli.command
         && (employment.is_none() || month.is_none())
     {
-        let text = "error: a payslip needs --employment and --month, or --corrects\n\n\
-                    For more information, try '--help'.\n";
-        return Err(Stop { text: text.into(), code: 2 });
+        let program = cli::program::<Cli>("spezado");
+        let payslip = program.subcommand("payslip").expect("a command of spezado");
+        return Err(payslip.wrong("spezado payslip", "a payslip needs --employment and --month, or --corrects"));
     }
     Ok(cli)
 }

@@ -295,8 +295,7 @@ impl Workspace {
                 let device = self.device.as_str();
                 let account = format!("adapter {country} {}", device.strip_suffix("-2").unwrap_or(device));
                 keystore::get("spezado", &account)
-                    .ok()
-                    .flatten()
+                    .map_err(|e| AppError::Adapter(format!("its token could not be read: {e}")))?
                     .and_then(|secret| String::from_utf8(secret).ok())
                     .ok_or_else(|| AppError::Adapter("set the adapter again: its token is not on this device".into()))?
             }

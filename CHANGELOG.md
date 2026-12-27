@@ -10,7 +10,7 @@ workspace encrypted on the device. Still a preview: the German mappings are draf
 
 - **spezado stands on [kernoid](https://kernoid.dev)** for everything that is not accounting: encrypted spaces, their
   relay and storage. The workspace is encrypted on the device – the database with SQLCipher, each original with a key
-  of its own, the key in the key store of the system. A workspace of 0.3 is taken over when it is first opened, every
+  of its own, the key in the key store of the system; where that stays locked, no workspace is made. A workspace of 0.3 is taken over when it is first opened, every
   event with its hash; the device writes on under a new name, the old files stay in `before-0.4`, unencrypted, to be
   removed by hand ([Synchronisation](docs/sync.md)).
 - **Synchronisation through `kernoid-relay`** instead of `spezado relay`, which is gone: books synchronised before are

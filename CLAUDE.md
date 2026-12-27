@@ -38,6 +38,8 @@ terminal, the web app, the command line and the API.
 - `spezado-receipts` – the archive of receipts on `aktujo-service`: a space per books, reading (OCR), what a text says as a receipt,
   search, locks; `vat.rs` divides a total by rates of VAT. `spezado-service/src/receipts.rs` makes the booking proposal and
   keeps the archive in step with the books, which carry the originals. The published aktujo, not its checkout.
+  OPEN, with the aktujo after 0.8: `aktujo_service::work_apart()` as the first thing in `main` of both programs, `spezado`
+  and `spezado-tray` – each serves the API itself and so reads receipts in its own process.
 - `spezado-service` – `Workspace`: stamps (HLC, chain), stores and applies commands all or none, also across books;
   set-up, bookings across books (`transaction`), reports, export/import as JSON Lines; `opening.rs` opening balances
   against the opening balance sheet, `review.rs` the review list in words (German, English), `invoicing.rs` the

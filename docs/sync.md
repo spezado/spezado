@@ -94,7 +94,8 @@ The workspace on each device is encrypted: its database with SQLCipher, the orig
 key of the database is in the key store of the system – the macOS keychain, the Windows credential manager, the Secret
 Service on Linux. Where there is none – a server, a container –, or with `SPEZADO_KEYCHAIN=0` when the workspace is made,
 it is a file in the workspace, `workspace.key`, and whoever has the folder can read the books; `spezado sync start` says
-which. Protect the workspace's folder then.
+which. Protect the workspace's folder then. A key store that is there but stays locked, or refuses, is an error: no
+workspace is made, and nothing is written beside the books.
 
 **A backup** of the folder alone cannot be read when the key is in the key store. Export the books (`spezado export`) or
 keep them synchronised with a second device or a relay, with the recovery code on paper.

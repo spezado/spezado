@@ -35,7 +35,7 @@ organisation (owner, bookkeeper, tax adviser, auditor – **OPEN**: the final li
 
 | Area | Content | When |
 |---|---|---|
-| Bookkeeping | bookings, accounts, multiple currencies from day one, periods, closing | first |
+| Bookkeeping | bookings, accounts, periods, closing; in one currency, the euro (see below) | first |
 | Bank | statement import (camt, MT940), then a direct bank connection – early, so that receipts can be matched to real payments | first |
 | Receipts | automatic recognition: embedded e-invoice (ZUGFeRD/Factur-X, XRechnung) first, then the text layer, then OCR | first |
 | Invoices | writing e-invoices (EN 16931), number ranges per device | first |
@@ -43,6 +43,13 @@ organisation (owner, bookkeeper, tax adviser, auditor – **OPEN**: the final li
 | Filings | VAT returns and annual filings through adapters (ELSTER/ERiC first) | Germany |
 | Payroll | wage tax, social security | Germany, before other countries |
 | Other countries | Austria and Switzerland, then further European countries | after Germany is complete |
+
+**Currencies (OPEN):** librotenado's events hold postings in any currency, each with its exchange into the owner's
+functional currency, and `spezado-core` computes with it: balances per currency, income and expenses in the functional one,
+and a posting in a foreign currency without an exchange is refused. Nothing above it can state one: the command line, the
+terminal and the API – and with it the web app – book in the currency of the books alone, and the API and the terminal set
+books up in euros only. There are no rates, no exchange differences and no valuation at closing, and the German reports
+count euros. The command line can set books up in another currency (`set-up --currency`), for books without those reports.
 
 ## 4. Operation
 

@@ -107,15 +107,29 @@ pub(crate) fn read(directory: &Path) -> Result<(Folder, [u8; 32]), StoreError> {
     Ok((info, secret))
 }
 
+/// Where a new key is once `keep` gave it to the key store and read it back. Only where there is no key store does it go
+/// into the workspace: one that stayed locked, refused or failed is an error, as nobody agreed to a key beside the books.
+fn place(secret: &[u8], keep: impl FnOnce() -> keystore::Result<Option<Vec<u8>>>) -> Result<KeyPlace, StoreError> {
+    match keep() {
+        Ok(Some(kept)) if kept == secret => Ok(KeyPlace::Keychain),
+        Ok(_) => Err(StoreError::KeyRefused("the key store gave back something else".into())),
+        Err(keystore::Error::Unreachable(_)) => Ok(KeyPlace::Workspace),
+        Err(error) => Err(StoreError::KeyRefused(error.to_string())),
+    }
+}
+
 /// The files of a new workspace, without its database; the key goes where it can be kept.
 pub(crate) fn make(directory: &Path, device: DeviceId, key: KeyPlace) -> Result<(Folder, [u8; 32]), StoreError> {
     fs::create_dir_all(directory)?;
     let secret: [u8; 32] = kernoid_core::random();
     let name = format!("workspace {}", hex::encode(kernoid_core::random::<16>()));
-    let in_keychain = key == KeyPlace::Keychain
-        && keystore::set(SERVICE, &name, &secret).is_ok()
-        && keystore::get(SERVICE, &name).is_ok_and(|kept| kept.as_deref() == Some(&secret[..]));
-    let key_in = if in_keychain { KeyPlace::Keychain } else { KeyPlace::Workspace };
+    let key_in = match key {
+        KeyPlace::Keychain => place(&secret, || {
+            keystore::set(SERVICE, &name, &secret)?;
+            keystore::get(SERVICE, &name)
+        })?,
+        KeyPlace::Workspace => KeyPlace::Workspace,
+    };
     if key_in == KeyPlace::Workspace {
         let mut options = fs::OpenOptions::new();
         options.write(true).create_new(true);
@@ -249,4 +263,25 @@ pub(crate) fn take_over(directory: &Path, key: KeyPlace) -> Result<Option<PathBu
 fn next_name(device: &DeviceId) -> Result<DeviceId, StoreError> {
     let stem: String = device.as_str().chars().take(62).collect();
     format!("{stem}-2").parse().map_err(|_| StoreError::Folder(format!("no new name for the device {device}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{KeyPlace, StoreError, keystore::Error, place};
+
+    #[test]
+    fn the_key_is_beside_the_books_only_without_a_key_store() {
+        let key = [7; 32];
+        assert_eq!(place(&key, || Ok(Some(key.to_vec()))).unwrap(), KeyPlace::Keychain);
+        assert_eq!(place(&key, || Err(Error::Unreachable("no bus".into()))).unwrap(), KeyPlace::Workspace);
+        for failed in [
+            Err(Error::Refused("it stayed locked".into())),
+            Err(Error::Other("no collection".into())),
+            Ok(None),
+            Ok(Some(vec![1])),
+        ] {
+            let error = place(&key, || failed).unwrap_err();
+            assert!(matches!(&error, StoreError::KeyRefused(_)) && error.to_string().contains("SPEZADO_KEYCHAIN=0"));
+        }
+    }
 }

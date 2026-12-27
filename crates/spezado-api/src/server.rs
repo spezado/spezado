@@ -20,7 +20,8 @@ use axum::{
 };
 use kernoid_auth::{relying, relying::RelyingParty, sessions::MemorySessions, web::Auth};
 use kernoid_runtime::{
-    ForwardedHeaders, IpNet, Secret, Tls,
+    ForwardedHeaders, Secret, Tls,
+    net::IpNet,
     serve::{certificates::FileCertificates, forwarded, https, listener},
 };
 use serde::Deserialize;

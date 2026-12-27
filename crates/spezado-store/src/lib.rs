@@ -86,6 +86,13 @@ pub enum StoreError {
     /// The key of the workspace is not where it was kept.
     #[error("the key of this workspace is not in {0} – without it the workspace cannot be read")]
     KeyMissing(String),
+    /// The key store is there, but did not keep the key of a new workspace.
+    #[error(
+        "the key of the workspace could not be kept – {0}. No workspace was made; unlock the key store and try again. Or \
+         start with SPEZADO_KEYCHAIN=0: the key is then a file in the workspace, and whoever has its folder can read the \
+         books"
+    )]
+    KeyRefused(String),
     /// What was asked for does not go.
     #[error("{0}")]
     Refused(String),
