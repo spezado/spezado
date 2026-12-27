@@ -103,8 +103,8 @@ terminal, the web app, the command line and the API.
 The brand kit lives in its own repository, [spezado/brand](https://github.com/spezado/brand) (generator MIT, artwork
 CC BY-ND 4.0, Domitian OFL-1.1): two folder spines, ink and copper bronze as equals; wordmark in Domitian. `brand/`
 here holds copies of what spezado uses – `web/` for the documentation, the lockups for the README; the fonts for invoice
-PDFs are in `crates/spezado-service/fonts/`, the icons of the menu bar in `crates/spezado/assets/`, so that the crates
-carry them. Change the brand there and copy; never edit the copies.
+PDFs are in `crates/spezado-service/fonts/`, the icons of the menu bar in `crates/spezado/assets/`, as pixels, so
+that the crates carry them. Change the brand there and copy; never edit the copies.
 
 ## Licences
 

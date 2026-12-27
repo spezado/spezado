@@ -1,72 +1,84 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `spezado tray`: the server on this device with an icon in the menu bar (macOS) or the system tray (Windows,
-//! Linux) – to open the web app, pair a device, start at login and quit. The server runs on a thread of its own; the
-//! icon needs the main thread's event loop.
+//! Linux) – to open the web app, pair a device, start at login and quit. The server runs on a thread of its own.
 
-use std::net::SocketAddr;
+use std::{net::SocketAddr, path::PathBuf, sync::mpsc::channel};
 
-use kernoid_runtime::{
-    ensure,
-    error::{Context, Result},
-};
+use kernoid_desktop::{Icon, Item, Look, Tray, View};
+use kernoid_runtime::error::Result;
 use spezado_api::Pairing;
 use spezado_service::Workspace;
-use tao::{
-    event::{Event, StartCause},
-    event_loop::{ControlFlow, EventLoopBuilder},
-};
-use tray_icon::{
-    Icon, TrayIcon, TrayIconBuilder,
-    menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
-};
 
-use crate::autostart;
+use crate::{autostart, start};
 
-/// What the server and the menu tell the event loop.
+/// What the server and the menu tell the program.
+#[derive(Clone)]
 enum Message {
     Ready { address: SocketAddr, pairing: Pairing },
     Failed(String),
     Stopped,
-    Menu(MenuEvent),
+    Open,
+    Pair,
+    Login,
+    Quit,
+}
+
+/// What the menu shows.
+struct Shown {
+    status: String,
+    /// Whether the server answers: only then there is something to open.
+    serving: bool,
+    /// The newest pairing code, once one was asked for.
+    code: String,
+    login: bool,
+}
+
+impl Shown {
+    fn view(&self) -> View<Message> {
+        View {
+            tooltip: "spezado".into(),
+            menu: vec![
+                Item::note(&self.status),
+                Item::separator(),
+                Item::new("Open spezado", Message::Open).enabled(self.serving),
+                Item::new("Pair a device …", Message::Pair).enabled(self.serving),
+                Item::note(&self.code),
+                Item::separator(),
+                Item::check("Start at login", self.login, Message::Login),
+                Item::separator(),
+                Item::new("Quit spezado", Message::Quit),
+            ],
+        }
+    }
 }
 
 /// Runs the server and the icon until "Quit" is chosen. `again` is the program and the arguments that start this
-/// again at login.
+/// again at login. To be called on the main thread, which macOS wants for the icon.
 pub fn run(
     workspace: Workspace,
     listen: SocketAddr,
     pairing: Option<String>,
-    again: (std::path::PathBuf, Vec<String>),
+    again: (PathBuf, Vec<String>),
 ) -> Result<()> {
-    let (program, again) = again;
-    let event_loop = EventLoopBuilder::<Message>::with_user_event().build();
-    // On macOS an accessory: the icon in the menu bar, nothing in the Dock.
-    #[cfg(target_os = "macos")]
-    let event_loop = {
-        use tao::platform::macos::{ActivationPolicy, EventLoopExtMacOS};
-        let mut event_loop = event_loop;
-        event_loop.set_activation_policy(ActivationPolicy::Accessory);
-        event_loop
-    };
-    let proxy = event_loop.create_proxy();
-    MenuEvent::set_event_handler(Some(move |event| {
-        let _ = proxy.send_event(Message::Menu(event));
-    }));
+    Ok(kernoid_desktop::run(|| serve_with_icon(workspace, listen, pairing, again))?)
+}
 
+fn serve_with_icon(workspace: Workspace, listen: SocketAddr, pairing: Option<String>, again: (PathBuf, Vec<String>)) {
+    let (program, again) = again;
+    let (sender, messages) = channel();
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
-    let proxy = event_loop.create_proxy();
+    let from_server = sender.clone();
     let server = std::thread::spawn(move || {
-        let host = gethostname::gethostname().to_string_lossy().into_owned();
-        let ready = proxy.clone();
+        let ready = from_server.clone();
         let result = spezado_api::serve(
             workspace,
             listen,
-            &host,
+            &start::host_name(),
             pairing,
             move |serving| {
                 let address = serving.link.trim_start_matches("http://").split('/').next().unwrap_or_default();
                 let address = address.parse().unwrap_or(listen);
-                let _ = ready.send_event(Message::Ready { address, pairing: serving.pairing.clone() });
+                let _ = ready.send(Message::Ready { address, pairing: serving.pairing.clone() });
             },
             // "Quit" in the menu, Ctrl-C, or the system ending the session.
             async {
@@ -76,115 +88,97 @@ pub fn run(
                 }
             },
         );
-        let _ = proxy.send_event(match result {
+        let _ = from_server.send(match result {
             Ok(()) => Message::Stopped,
             Err(error) => Message::Failed(error.to_string()),
         });
     });
 
-    let status = MenuItem::new("spezado – starting …", false, None);
-    let open = MenuItem::new("Open spezado", false, None);
-    let pair = MenuItem::new("Pair a device …", false, None);
-    let code = MenuItem::new("", false, None);
-    let login = CheckMenuItem::new("Start at login", true, autostart::enabled().unwrap_or(false), None);
-    let quit = MenuItem::new("Quit spezado", true, None);
-    let menu = Menu::new();
-    menu.append_items(&[
-        &status,
-        &PredefinedMenuItem::separator(),
-        &open,
-        &pair,
-        &code,
-        &PredefinedMenuItem::separator(),
-        &login,
-        &PredefinedMenuItem::separator(),
-        &quit,
-    ])?;
-
-    let mut tray: Option<TrayIcon> = None;
+    let mut shown = Shown {
+        status: "spezado – starting …".into(),
+        serving: false,
+        code: String::new(),
+        login: autostart::enabled().unwrap_or(false),
+    };
+    // Without a place for the icon the server runs all the same.
+    let mut tray = icon()
+        .and_then(|icon| {
+            // On macOS a template, which the menu bar colours itself.
+            let look = Look::new("spezado", vec![icon]).template(cfg!(target_os = "macos"));
+            Tray::start(look, shown.view(), move |message| {
+                let _ = sender.send(message);
+            })
+        })
+        .map_err(|error| eprintln!("spezado tray: {error}"))
+        .ok();
     let mut serving: Option<(SocketAddr, Pairing)> = None;
     let mut stop = Some(stop);
-    let mut server = Some(server);
-    event_loop.run(move |event, _, control_flow| {
-        *control_flow = ControlFlow::Wait;
-        match event {
-            // The icon is made once the event loop runs – on macOS it needs the application.
-            Event::NewEvents(StartCause::Init) => match icon() {
-                Ok(image) => {
-                    let builder = TrayIconBuilder::new().with_menu(Box::new(menu.clone())).with_tooltip("spezado");
-                    // On macOS a template, which the menu bar colours itself.
-                    #[cfg(target_os = "macos")]
-                    let builder = builder.with_icon_templated(image);
-                    #[cfg(not(target_os = "macos"))]
-                    let builder = builder.with_icon(image);
-                    tray = builder.build().map_err(|error| eprintln!("spezado tray: {error}")).ok();
+    for message in messages {
+        match message {
+            Message::Ready { address, pairing } => {
+                shown.status = format!("spezado at {address}");
+                shown.serving = true;
+                if !tray.as_ref().is_some_and(Tray::visible) {
+                    eprintln!("spezado tray: this desktop shows no icon now; spezado is at http://{address}/");
                 }
-                Err(error) => eprintln!("spezado tray: {error}"),
-            },
-            Event::UserEvent(Message::Ready { address, pairing }) => {
-                status.set_text(format!("spezado at {address}"));
-                open.set_enabled(true);
-                pair.set_enabled(true);
                 serving = Some((address, pairing));
             }
-            Event::UserEvent(Message::Failed(error)) => {
-                status.set_text(format!("spezado could not start: {error}"));
+            Message::Failed(error) => {
                 eprintln!("spezado tray: {error}");
-                open.set_enabled(false);
-                pair.set_enabled(false);
-            }
-            Event::UserEvent(Message::Stopped) => *control_flow = ControlFlow::Exit,
-            Event::UserEvent(Message::Menu(event)) => {
-                if event.id == open.id() {
-                    if let Some((address, _)) = &serving {
-                        browse(&format!("http://{address}/"));
-                    }
-                } else if event.id == pair.id() {
-                    if let Some((address, pairing)) = &serving {
-                        let new = pairing.new_code();
-                        code.set_text(format!("Code {new} – valid for 15 minutes"));
-                        browse(&format!("http://{address}/#pair={new}"));
-                    }
-                } else if event.id == login.id() {
-                    let wanted = login.is_checked();
-                    let done = if wanted { autostart::enable(&program, &again) } else { autostart::disable() };
-                    if let Err(error) = done {
-                        eprintln!("spezado tray: {error}");
-                        login.set_checked(!wanted);
-                    }
-                } else if event.id == quit.id() {
-                    tray.take();
-                    match stop.take() {
-                        // The server stops gracefully, then says so.
-                        Some(stop) if serving.is_some() => {
-                            let _ = stop.send(());
-                        }
-                        _ => *control_flow = ControlFlow::Exit,
-                    }
+                shown.status = format!("spezado could not start: {error}");
+                shown.serving = false;
+                serving = None;
+                if tray.is_none() {
+                    break;
                 }
             }
-            Event::LoopDestroyed => {
-                if let Some(server) = server.take() {
-                    let _ = server.join();
+            Message::Stopped => break,
+            Message::Open => {
+                if let Some((address, _)) = &serving {
+                    browse(&format!("http://{address}/"));
                 }
             }
-            _ => {}
+            Message::Pair => {
+                if let Some((address, pairing)) = &serving {
+                    let new = pairing.new_code();
+                    shown.code = format!("Code {new} – valid for 15 minutes");
+                    browse(&format!("http://{address}/#pair={new}"));
+                }
+            }
+            Message::Login => {
+                let wanted = !shown.login;
+                match if wanted { autostart::enable(&program, &again) } else { autostart::disable() } {
+                    Ok(()) => shown.login = wanted,
+                    Err(error) => eprintln!("spezado tray: {error}"),
+                }
+            }
+            Message::Quit => {
+                tray = None;
+                match stop.take() {
+                    // The server stops gracefully, then says so.
+                    Some(stop) if serving.is_some() => {
+                        let _ = stop.send(());
+                    }
+                    _ => break,
+                }
+            }
         }
-    })
+        if let Some(tray) = &tray {
+            tray.set(shown.view());
+        }
+    }
+    drop((tray, stop));
+    let _ = server.join();
 }
 
-/// The icon: on macOS the mark in black, a template the menu bar colours itself; elsewhere the small icon in colour.
-fn icon() -> Result<Icon> {
-    #[cfg(target_os = "macos")]
-    let bytes = &include_bytes!("../assets/spezado-mark-black-256.png")[..];
-    #[cfg(not(target_os = "macos"))]
-    let bytes = &include_bytes!("../assets/spezado-icon-small-32.png")[..];
-    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes)).read_info()?;
-    let mut rgba = vec![0; reader.output_buffer_size().context("the size of the icon")?];
-    let info = reader.next_frame(&mut rgba)?;
-    ensure!(info.color_type == png::ColorType::Rgba, "the icon is not RGBA");
-    rgba.truncate(info.buffer_size());
-    Ok(Icon::from_rgba(rgba, info.width, info.height)?)
+/// The icon as plain pixels: on macOS the mark in black, a template the menu bar colours itself; elsewhere the small icon
+/// in colour. Made from the pictures in brand/png, as brand/README.md says.
+fn icon() -> Result<Icon, kernoid_desktop::Error> {
+    if cfg!(target_os = "macos") {
+        Icon::rgba(36, 36, &include_bytes!("../assets/spezado-mark-black-36.rgba")[..])
+    } else {
+        Icon::rgba(32, 32, &include_bytes!("../assets/spezado-icon-small-32.rgba")[..])
+    }
 }
 
 /// Opens an address in the default browser.
@@ -197,5 +191,13 @@ fn browse(address: &str) {
     let result = std::process::Command::new("xdg-open").arg(address).spawn();
     if let Err(error) = result {
         eprintln!("spezado tray: {address}: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_icon_has_its_pixels() {
+        assert!(super::icon().is_ok());
     }
 }

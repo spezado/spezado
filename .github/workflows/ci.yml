@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Format, lints and tests on Linux and macOS; the menu bar on macOS and Windows; dependencies (cargo deny). The licence
+# Format, lints and tests on Linux and macOS; the menu bar everywhere; dependencies (cargo deny). The licence
 # check (REUSE) and a sign-off (DCO) on every commit come from falkoss/starterpack, pinned by commit.
 # Actions are pinned by commit, with the version as a comment. The protocol library comes from its public
 # repository, as Cargo.toml names it.
@@ -68,21 +68,21 @@ jobs:
       - run: cargo clippy --locked --all-targets
       # Keys of synchronised books stay in the workspace: a runner has no key store of a person to write to.
       - run: cargo test --locked
+        env:
+          SPEZADO_KEYCHAIN: "0"
       # What crates.io will get: every crate packs, with the web app (hence --allow-dirty: its build is not committed).
       - name: Crates pack
         if: matrix.os == 'linux'
         run: cargo package --locked --no-verify --workspace --allow-dirty
-        env:
-          SPEZADO_KEYCHAIN: "0"
 
-  # The menu bar and the system tray (`spezado tray`), built where the release has them.
+  # The menu bar and the system tray (`spezado tray`), on every system.
   tray:
     needs: mac
     strategy:
       fail-fast: false
       matrix:
-        os: [macos, windows]
-    runs-on: ${{ matrix.os == 'macos' && fromJSON(needs.mac.outputs.runner) || 'windows-latest' }}
+        os: [linux, macos, windows]
+    runs-on: ${{ matrix.os == 'macos' && fromJSON(needs.mac.outputs.runner) || matrix.os == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: falkoss/starterpack/.github/actions/rustup@ecd773ca4e2203c50e1a99ce29de24acbc12ec79

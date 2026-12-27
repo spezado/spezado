@@ -232,7 +232,7 @@ book --date 2026-01-31 4930=12.40 1200=-12.40 --text 12.40	Cli { dir: None, book
 book --date 2026-01-31 4930=12.40 1200=-12.40 --text=12.40	Cli { dir: None, books: None, command: Book { date: Date { year: 2026, month: 1, day: 31 }, text: "12.40", owner: None, lines: ["4930=12.40", "1200=-12.40"] } }
 book --date 2026-01-31 4930=12.40 1200=-12.40 --text	exit 2
 book --date 2026-01-31 4930=12.40 1200=-12.40 --text=	Cli { dir: None, books: None, command: Book { date: Date { year: 2026, month: 1, day: 31 }, text: "", owner: None, lines: ["4930=12.40", "1200=-12.40"] } }
-book --date 2026-01-31 4930=12.40 1200=-12.40 --text -5	exit 2
+book --date 2026-01-31 4930=12.40 1200=-12.40 --text -5	Cli { dir: None, books: None, command: Book { date: Date { year: 2026, month: 1, day: 31 }, text: "-5", owner: None, lines: ["4930=12.40", "1200=-12.40"] } }
 book --date 2026-01-31 4930=12.40 1200=-12.40 --text=-5.00	Cli { dir: None, books: None, command: Book { date: Date { year: 2026, month: 1, day: 31 }, text: "-5.00", owner: None, lines: ["4930=12.40", "1200=-12.40"] } }
 book --date 2026-01-31 4930=12.40 1200=-12.40 --text nonsense	Cli { dir: None, books: None, command: Book { date: Date { year: 2026, month: 1, day: 31 }, text: "nonsense", owner: None, lines: ["4930=12.40", "1200=-12.40"] } }
 book --date 2026-01-31 4930=12.40 1200=-12.40 --text x --text 12.40	exit 2

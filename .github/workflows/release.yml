@@ -132,13 +132,10 @@ jobs:
             echo "RUSTFLAGS=$RUSTFLAGS --remap-path-prefix=$HOME=/home"
           } >> "$GITHUB_ENV"
       - name: Binary
-        # With the menu bar or the system tray on macOS and Windows; on Linux it would need GTK even on servers.
+        # With the menu bar or the system tray everywhere: it needs no library, so servers run the same program.
         env:
           TARGET: ${{ matrix.target }}
-        run: |
-          features=()
-          case "$TARGET" in *linux*) ;; *) features=(--features tray) ;; esac
-          cargo build --release --locked -p spezado --target "$TARGET" ${features[@]+"${features[@]}"}
+        run: cargo build --release --locked -p spezado --target "$TARGET" --features tray
       - name: No home directory is left in them
         if: runner.os == 'macOS'
         run: |

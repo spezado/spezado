@@ -22,9 +22,9 @@ set-up
   --trade-tax-multiplier
 book
   --date required
-  --text required
+  --text required negative
   --owner
-  <lines> required repeated
+  <lines> required repeated negative
 reverse
   <event> required
   --date required

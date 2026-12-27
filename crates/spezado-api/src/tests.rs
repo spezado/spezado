@@ -252,7 +252,7 @@ async fn the_web_app_is_served_around_the_api() {
         assert_eq!(response.status(), StatusCode::OK, "{path}");
         let html = response.headers()[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/html");
         assert!(html, "{path}: the app, which routes by the address");
-        if crate::WebApp::get("index.html").is_some() {
+        if crate::WEB.get("index.html").is_some() {
             let policy = response.headers()[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
             assert!(policy.contains("default-src 'self'") && policy.contains("frame-ancestors 'none'"));
         }

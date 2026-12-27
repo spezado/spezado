@@ -23,6 +23,8 @@ kernoid-blob = "0.11.0"
 kernoid-codec = "0.11.0"
 kernoid-core = "0.11.0"
 kernoid-crypt = { version = "0.11.0", default-features = false }
+kernoid-desktop = "0.11.0"
+kernoid-embed = "0.11.0"
 kernoid-http = "0.11.0"
 kernoid-relay = { version = "0.11.0", default-features = false, features = ["testing"] }
 kernoid-runtime = "0.11.0"

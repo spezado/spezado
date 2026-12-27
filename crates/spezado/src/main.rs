@@ -40,379 +40,368 @@ kernoid_runtime::commands! {
     }
 }
 
-/// The commands; `spezado tray` only in a build that has the menu bar, which `commands!` cannot say of a variant itself.
-macro_rules! commands_with {
-    ($($tray:tt)*) => {
-        kernoid_runtime::commands! {
-            enum Commands {
-                /// Creates a workspace for this device.
-                Init {
-                    /// The name of this device in the books: a-z, 0-9 and -; default: a random one.
-                    #[arg(long)]
-                    device: Option<DeviceId>,
-                },
-                /// Lists the books of the workspace.
-                Books,
-                /// Sets up books for a person or an organisation.
-                SetUp {
-                    #[arg(flatten)]
-                    what: SetUp,
-                },
-                /// Records a booking: lines of ACCOUNT=AMOUNT, optionally @TAXCODE – e.g. 4930=12.40 1200=-12.40.
-                Book {
-                    /// The date, YYYY-MM-DD.
-                    #[arg(long)]
-                    date: Date,
-                    /// What it is about.
-                    #[arg(long)]
-                    text: String,
-                    /// The owner whose books it is in; may be left out while the books have one owner.
-                    #[arg(long)]
-                    owner: Option<PartyId>,
-                    /// The lines: a national account number (or an account's UUID), `=`, the amount – positive debit,
-                    /// negative credit – and optionally `@` and a tax code.
-                    #[arg(required)]
-                    lines: Vec<String>,
-                },
-                /// Reverses a booking by the event that recorded it.
-                Reverse {
-                    /// The event, sha256:…
-                    event: librotenado::EventHash,
-                    /// The date of the reversal.
-                    #[arg(long)]
-                    date: Date,
-                    /// Why.
-                    #[arg(long)]
-                    text: String,
-                },
-                /// Shows the journal.
-                Journal {
-                    /// From this date on.
-                    #[arg(long)]
-                    from: Option<Date>,
-                    /// Up to this date.
-                    #[arg(long)]
-                    to: Option<Date>,
-                },
-                /// Shows the balance of every account.
-                Balance {
-                    /// On this date; default: everything.
-                    #[arg(long)]
-                    until: Option<Date>,
-                },
-                /// Shows a report for a period, or – without one – the reports that apply.
-                Report {
-                    /// The report, e.g. de-ustva.
-                    report: Option<String>,
-                    /// The first day.
-                    #[arg(long)]
-                    from: Date,
-                    /// The last day.
-                    #[arg(long)]
-                    to: Date,
-                    /// The owner; may be left out while the books have one.
-                    #[arg(long)]
-                    owner: Option<PartyId>,
-                },
-                /// Closes the books of an owner up to a date.
-                Close {
-                    /// The last day closed.
-                    #[arg(long)]
-                    to: Date,
-                    /// The owner; may be left out while the books have one.
-                    #[arg(long)]
-                    owner: Option<PartyId>,
-                },
-                /// Sets the trade tax multiplier of the municipality (Hebesatz, in percent) from a date on; without one, the owner
-                /// is not subject to trade tax – a freelancer.
-                TradeTax {
-                    /// The multiplier in percent, at least 200.
-                    multiplier: Option<u32>,
-                    /// From when it applies; default: today.
-                    #[arg(long)]
-                    from: Option<Date>,
-                    /// The owner; may be left out while the books have one.
-                    #[arg(long)]
-                    owner: Option<PartyId>,
-                },
-                /// What a person states for income tax beside the books, for a year (shown in the report de-est); without
-                /// options, shows what is stated.
-                IncomeTax {
-                    /// The calendar year.
-                    #[arg(long)]
-                    year: u16,
-                    /// Assessed jointly with a spouse (splitting).
-                    #[arg(long)]
-                    joint: Option<bool>,
-                    /// Other positive income, e.g. 12000.00.
-                    #[arg(long)]
-                    other_income: Option<String>,
-                    /// Special expenses, extraordinary burdens, allowances.
-                    #[arg(long)]
-                    deductions: Option<String>,
-                    /// Losses carried forward, not yet used.
-                    #[arg(long)]
-                    losses: Option<String>,
-                    /// The rate of church tax in percent, 8 or 9; 0 for none.
-                    #[arg(long)]
-                    church: Option<u8>,
-                    /// The child benefit received for the year.
-                    #[arg(long)]
-                    child_benefit: Option<String>,
-                    /// Extraordinary income taxed by the fifth (§ 34 EStG).
-                    #[arg(long)]
-                    extraordinary: Option<String>,
-                    /// Shares of profits of partnerships.
-                    #[arg(long)]
-                    partnership_income: Option<String>,
-                    /// The share of their trade tax base amounts (§ 35 Abs. 2 EStG).
-                    #[arg(long)]
-                    partnership_trade_base: Option<String>,
-                    /// The share of their trade tax.
-                    #[arg(long)]
-                    partnership_trade_tax: Option<String>,
-                    /// Capital income not taxed at source (§ 32d EStG).
-                    #[arg(long)]
-                    capital_income: Option<String>,
-                    /// The allowances for children in tenths: 10 a child in full.
-                    #[arg(long)]
-                    child_allowances: Option<u32>,
-                    /// Children of a single parent (§ 24b EStG).
-                    #[arg(long)]
-                    single_parent_children: Option<u8>,
-                    /// The owner; may be left out while the books have one.
-                    #[arg(long)]
-                    owner: Option<PartyId>,
-                },
-                /// Shows or states what the books do not hold of the taxes on profit of a year: losses carried forward, the
-                /// reduction for land, turnover and wages, the share held in corporations.
-                ProfitTax {
-                    /// The year the financial year ends in.
-                    #[arg(long)]
-                    year: u16,
-                    /// Losses carried forward for corporation or income tax (§ 10d EStG).
-                    #[arg(long)]
-                    income_losses: Option<String>,
-                    /// Trade losses carried forward (§ 10a GewStG).
-                    #[arg(long)]
-                    trade_losses: Option<String>,
-                    /// The reduction for land (§ 9 Nr. 1 GewStG), 1.2 % of the Einheitswert.
-                    #[arg(long)]
-                    land_reduction: Option<String>,
-                    /// Turnover and wages of the year, for the cap of donations.
-                    #[arg(long)]
-                    turnover_and_wages: Option<String>,
-                    /// The share held in corporations: at_least_15, 10_to_15, below_10.
-                    #[arg(long)]
-                    holding: Option<String>,
-                    /// Hidden profit distributions (§ 8 Abs. 3 KStG).
-                    #[arg(long)]
-                    hidden_distributions: Option<String>,
-                    /// Hidden contributions booked as income.
-                    #[arg(long)]
-                    hidden_contributions: Option<String>,
-                    /// In a tax group as member: the compensation paid to outside shareholders.
-                    #[arg(long)]
-                    group_compensation: Option<String>,
-                    /// In a tax group as parent: the income attributed from the members.
-                    #[arg(long)]
-                    group_income: Option<String>,
-                    /// In a tax group as parent: their trade income.
-                    #[arg(long)]
-                    group_trade_income: Option<String>,
-                    /// Interest carried forward by the interest barrier.
-                    #[arg(long)]
-                    interest_carryforward: Option<String>,
-                    /// EBITDA carried forward.
-                    #[arg(long)]
-                    ebitda_carryforward: Option<String>,
-                    /// The part in a tax group: member or parent; empty for none.
-                    #[arg(long)]
-                    group: Option<String>,
-                    /// An exception of the interest barrier applies (§ 4h Abs. 2 EStG).
-                    #[arg(long)]
-                    interest_exception: Option<bool>,
-                    /// The owner; may be left out while the books have one.
-                    #[arg(long)]
-                    owner: Option<PartyId>,
-                },
-                /// Lists the employments of an owner, or adds one (librotenado 0013); without an action, `list`.
-                Employment {
-                    #[arg(command)]
-                    action: EmploymentAction,
-                },
-                /// Computes the payslip of an employment for a month; with --record records and books it.
-                Payslip {
-                    /// The employment; left out for a correction.
-                    #[arg(long)]
-                    employment: Option<librotenado::payroll::EmploymentId>,
-                    /// The month, e.g. 2026-01; left out for a correction.
-                    #[arg(long)]
-                    month: Option<String>,
-                    /// Corrects a recorded payslip (Rückrechnung): the same employment and month with these items.
-                    #[arg(long)]
-                    corrects: Option<librotenado::payroll::PayslipId>,
-                    /// For a correction, the day the difference is paid; default today.
-                    #[arg(long)]
-                    paid: Option<Date>,
-                    /// Current wages of the month, e.g. 4000.00.
-                    #[arg(long)]
-                    wage: Option<String>,
-                    /// A one-off payment: a bonus, holiday or Christmas pay.
-                    #[arg(long)]
-                    one_off: Option<String>,
-                    /// Compensation for the loss of the employment (§ 24 Nr. 1 EStG).
-                    #[arg(long)]
-                    compensation: Option<String>,
-                    /// A benefit in kind.
-                    #[arg(long)]
-                    in_kind: Option<String>,
-                    /// Paid free of tax and contributions.
-                    #[arg(long)]
-                    tax_free: Option<String>,
-                    /// Deducted from the net pay.
-                    #[arg(long)]
-                    deduction: Option<String>,
-                    /// A pension paid by the employer (Versorgungsbezug).
-                    #[arg(long)]
-                    pension: Option<String>,
-                    /// Records the payslip and books it.
-                    #[arg(long)]
-                    record: bool,
-                },
-                /// Lists what the owner has to file or pay in a calendar year, and when.
-                Obligations {
-                    /// The calendar year; default this one.
-                    #[arg(long)]
-                    year: Option<u16>,
-                    /// The owner; may be left out while the books have one.
-                    #[arg(long)]
-                    owner: Option<PartyId>,
-                },
-                /// Shows the Lohnsteuerbescheinigung of an employment for a calendar year.
-                WageTaxCertificate {
-                    /// The employment.
-                    #[arg(long)]
-                    employment: librotenado::payroll::EmploymentId,
-                    /// The calendar year.
-                    #[arg(long)]
-                    year: u16,
-                },
-                /// Shows the Beitragsnachweis of an owner to one health insurer for the months of a period.
-                Contributions {
-                    /// The company number (Betriebsnummer) of the insurer.
-                    #[arg(long)]
-                    insurer: String,
-                    /// The first day.
-                    #[arg(long)]
-                    from: Date,
-                    /// The last day.
-                    #[arg(long)]
-                    to: Date,
-                    /// The owner; may be left out while the books have one.
-                    #[arg(long)]
-                    owner: Option<PartyId>,
-                },
-                /// Reopens the latest closing of an owner: the period it closed is open again; nothing is deleted.
-                Reopen {
-                    /// Why it is reopened.
-                    #[arg(long)]
-                    reason: String,
-                    /// The owner; may be left out while the books have one.
-                    #[arg(long)]
-                    owner: Option<PartyId>,
-                },
-                /// Lists the filings of the books, or prepares, submits or asks about one; without an action, `list`.
-                Filing {
-                    #[arg(command)]
-                    action: FilingAction,
-                },
-                /// Shows the adapter that submits filings in a country, or sets it – with the token from
-                /// SPEZADO_ADAPTER_TOKEN, in the environment rather than on the command line.
-                Adapter {
-                    /// The country, e.g. DE.
-                    country: librotenado::Country,
-                    /// Its address: https://…, or http://127.0.0.1:… on this device.
-                    url: Option<String>,
-                },
-                /// Shows what needs review.
-                Check,
-                /// Writes the events of the books as JSON Lines to standard output.
-                Export,
-                /// Reads events exported as JSON Lines: new books, or more events of books held here.
-                Import {
-                    /// The file.
-                    file: PathBuf,
-                },
-                /// Starts the terminal interface – also to set up the first books.
-                Tui {
-                    /// The language: de or en; default: the workspace's, else the system's.
-                    #[arg(long)]
-                    lang: Option<String>,
-                },
-                /// Serves the API and the web app on this device, at http://127.0.0.1:PORT – or, with --listen, to other
-                /// devices over TLS with a certificate of this workspace's own. Creates the workspace if there is none; takes
-                /// the pairing code from SPEZADO_PAIRING_CODE if set (for apps that start spezado themselves).
-                Serve {
-                    /// The port on this device.
-                    #[arg(long, default = "8048")]
-                    port: u16,
-                    /// An address to listen on for other devices, e.g. 0.0.0.0:8443; they are served over TLS only.
-                    #[arg(long)]
-                    listen: Option<std::net::SocketAddr>,
-                    /// The name other devices reach this one by; default: the name of this computer.
-                    #[arg(long)]
-                    host: Option<String>,
-                    /// Serve people instead of devices, as this file in TOML says: they sign in at an OpenID provider and see the
-                    /// books somebody let them into.
-                    #[arg(long, conflicts = "port", conflicts = "listen", conflicts = "host")]
-                    server: Option<PathBuf>,
-                },
-                /// On a server: who has signed in and what they may do in the books; with PERSON and --rights, lets them in or
-                /// takes them out. Stop the server first.
-                People {
-                    /// Their address or account.
-                    #[arg(requires = "rights")]
-                    person: Option<String>,
-                    /// What they may do in the books.
-                    #[arg(long, requires = "person", values = PersonRights::NAMES)]
-                    rights: Option<PersonRights>,
-                },
-                $($tray)*
-                /// Whether spezado starts at login – with its icon where this build has one, else as the server alone.
-                Autostart {
-                    /// on or off; without, tells whether it does.
-                    #[arg(values = Switch::NAMES)]
-                    state: Option<Switch>,
-                    /// The port the server listens on.
-                    #[arg(long, default = "8048")]
-                    port: u16,
-                },
-                /// Writes the description of the API in OpenAPI to standard output.
-                Openapi,
-                /// Synchronises books with other devices through a relay, end-to-end encrypted; without an action, `all`.
-                Sync {
-                    #[arg(command)]
-                    action: SyncAction,
-                },
-            }
-        }
-    };
+kernoid_runtime::commands! {
+    enum Commands {
+        /// Creates a workspace for this device.
+        Init {
+            /// The name of this device in the books: a-z, 0-9 and -; default: a random one.
+            #[arg(long)]
+            device: Option<DeviceId>,
+        },
+        /// Lists the books of the workspace.
+        Books,
+        /// Sets up books for a person or an organisation.
+        SetUp {
+            #[arg(flatten)]
+            what: SetUp,
+        },
+        /// Records a booking: lines of ACCOUNT=AMOUNT, optionally @TAXCODE – e.g. 4930=12.40 1200=-12.40.
+        Book {
+            /// The date, YYYY-MM-DD.
+            #[arg(long)]
+            date: Date,
+            /// What it is about.
+            #[arg(long, negative)]
+            text: String,
+            /// The owner whose books it is in; may be left out while the books have one owner.
+            #[arg(long)]
+            owner: Option<PartyId>,
+            /// The lines: a national account number (or an account's UUID), `=`, the amount – positive debit,
+            /// negative credit – and optionally `@` and a tax code.
+            #[arg(required, negative)]
+            lines: Vec<String>,
+        },
+        /// Reverses a booking by the event that recorded it.
+        Reverse {
+            /// The event, sha256:…
+            event: librotenado::EventHash,
+            /// The date of the reversal.
+            #[arg(long)]
+            date: Date,
+            /// Why.
+            #[arg(long)]
+            text: String,
+        },
+        /// Shows the journal.
+        Journal {
+            /// From this date on.
+            #[arg(long)]
+            from: Option<Date>,
+            /// Up to this date.
+            #[arg(long)]
+            to: Option<Date>,
+        },
+        /// Shows the balance of every account.
+        Balance {
+            /// On this date; default: everything.
+            #[arg(long)]
+            until: Option<Date>,
+        },
+        /// Shows a report for a period, or – without one – the reports that apply.
+        Report {
+            /// The report, e.g. de-ustva.
+            report: Option<String>,
+            /// The first day.
+            #[arg(long)]
+            from: Date,
+            /// The last day.
+            #[arg(long)]
+            to: Date,
+            /// The owner; may be left out while the books have one.
+            #[arg(long)]
+            owner: Option<PartyId>,
+        },
+        /// Closes the books of an owner up to a date.
+        Close {
+            /// The last day closed.
+            #[arg(long)]
+            to: Date,
+            /// The owner; may be left out while the books have one.
+            #[arg(long)]
+            owner: Option<PartyId>,
+        },
+        /// Sets the trade tax multiplier of the municipality (Hebesatz, in percent) from a date on; without one, the owner
+        /// is not subject to trade tax – a freelancer.
+        TradeTax {
+            /// The multiplier in percent, at least 200.
+            multiplier: Option<u32>,
+            /// From when it applies; default: today.
+            #[arg(long)]
+            from: Option<Date>,
+            /// The owner; may be left out while the books have one.
+            #[arg(long)]
+            owner: Option<PartyId>,
+        },
+        /// What a person states for income tax beside the books, for a year (shown in the report de-est); without
+        /// options, shows what is stated.
+        IncomeTax {
+            /// The calendar year.
+            #[arg(long)]
+            year: u16,
+            /// Assessed jointly with a spouse (splitting).
+            #[arg(long)]
+            joint: Option<bool>,
+            /// Other positive income, e.g. 12000.00.
+            #[arg(long)]
+            other_income: Option<String>,
+            /// Special expenses, extraordinary burdens, allowances.
+            #[arg(long)]
+            deductions: Option<String>,
+            /// Losses carried forward, not yet used.
+            #[arg(long)]
+            losses: Option<String>,
+            /// The rate of church tax in percent, 8 or 9; 0 for none.
+            #[arg(long)]
+            church: Option<u8>,
+            /// The child benefit received for the year.
+            #[arg(long)]
+            child_benefit: Option<String>,
+            /// Extraordinary income taxed by the fifth (§ 34 EStG).
+            #[arg(long)]
+            extraordinary: Option<String>,
+            /// Shares of profits of partnerships.
+            #[arg(long)]
+            partnership_income: Option<String>,
+            /// The share of their trade tax base amounts (§ 35 Abs. 2 EStG).
+            #[arg(long)]
+            partnership_trade_base: Option<String>,
+            /// The share of their trade tax.
+            #[arg(long)]
+            partnership_trade_tax: Option<String>,
+            /// Capital income not taxed at source (§ 32d EStG).
+            #[arg(long)]
+            capital_income: Option<String>,
+            /// The allowances for children in tenths: 10 a child in full.
+            #[arg(long)]
+            child_allowances: Option<u32>,
+            /// Children of a single parent (§ 24b EStG).
+            #[arg(long)]
+            single_parent_children: Option<u8>,
+            /// The owner; may be left out while the books have one.
+            #[arg(long)]
+            owner: Option<PartyId>,
+        },
+        /// Shows or states what the books do not hold of the taxes on profit of a year: losses carried forward, the
+        /// reduction for land, turnover and wages, the share held in corporations.
+        ProfitTax {
+            /// The year the financial year ends in.
+            #[arg(long)]
+            year: u16,
+            /// Losses carried forward for corporation or income tax (§ 10d EStG).
+            #[arg(long)]
+            income_losses: Option<String>,
+            /// Trade losses carried forward (§ 10a GewStG).
+            #[arg(long)]
+            trade_losses: Option<String>,
+            /// The reduction for land (§ 9 Nr. 1 GewStG), 1.2 % of the Einheitswert.
+            #[arg(long)]
+            land_reduction: Option<String>,
+            /// Turnover and wages of the year, for the cap of donations.
+            #[arg(long)]
+            turnover_and_wages: Option<String>,
+            /// The share held in corporations: at_least_15, 10_to_15, below_10.
+            #[arg(long)]
+            holding: Option<String>,
+            /// Hidden profit distributions (§ 8 Abs. 3 KStG).
+            #[arg(long)]
+            hidden_distributions: Option<String>,
+            /// Hidden contributions booked as income.
+            #[arg(long)]
+            hidden_contributions: Option<String>,
+            /// In a tax group as member: the compensation paid to outside shareholders.
+            #[arg(long)]
+            group_compensation: Option<String>,
+            /// In a tax group as parent: the income attributed from the members.
+            #[arg(long)]
+            group_income: Option<String>,
+            /// In a tax group as parent: their trade income.
+            #[arg(long)]
+            group_trade_income: Option<String>,
+            /// Interest carried forward by the interest barrier.
+            #[arg(long)]
+            interest_carryforward: Option<String>,
+            /// EBITDA carried forward.
+            #[arg(long)]
+            ebitda_carryforward: Option<String>,
+            /// The part in a tax group: member or parent; empty for none.
+            #[arg(long)]
+            group: Option<String>,
+            /// An exception of the interest barrier applies (§ 4h Abs. 2 EStG).
+            #[arg(long)]
+            interest_exception: Option<bool>,
+            /// The owner; may be left out while the books have one.
+            #[arg(long)]
+            owner: Option<PartyId>,
+        },
+        /// Lists the employments of an owner, or adds one (librotenado 0013); without an action, `list`.
+        Employment {
+            #[arg(command)]
+            action: EmploymentAction,
+        },
+        /// Computes the payslip of an employment for a month; with --record records and books it.
+        Payslip {
+            /// The employment; left out for a correction.
+            #[arg(long)]
+            employment: Option<librotenado::payroll::EmploymentId>,
+            /// The month, e.g. 2026-01; left out for a correction.
+            #[arg(long)]
+            month: Option<String>,
+            /// Corrects a recorded payslip (Rückrechnung): the same employment and month with these items.
+            #[arg(long)]
+            corrects: Option<librotenado::payroll::PayslipId>,
+            /// For a correction, the day the difference is paid; default today.
+            #[arg(long)]
+            paid: Option<Date>,
+            /// Current wages of the month, e.g. 4000.00.
+            #[arg(long)]
+            wage: Option<String>,
+            /// A one-off payment: a bonus, holiday or Christmas pay.
+            #[arg(long)]
+            one_off: Option<String>,
+            /// Compensation for the loss of the employment (§ 24 Nr. 1 EStG).
+            #[arg(long)]
+            compensation: Option<String>,
+            /// A benefit in kind.
+            #[arg(long)]
+            in_kind: Option<String>,
+            /// Paid free of tax and contributions.
+            #[arg(long)]
+            tax_free: Option<String>,
+            /// Deducted from the net pay.
+            #[arg(long)]
+            deduction: Option<String>,
+            /// A pension paid by the employer (Versorgungsbezug).
+            #[arg(long)]
+            pension: Option<String>,
+            /// Records the payslip and books it.
+            #[arg(long)]
+            record: bool,
+        },
+        /// Lists what the owner has to file or pay in a calendar year, and when.
+        Obligations {
+            /// The calendar year; default this one.
+            #[arg(long)]
+            year: Option<u16>,
+            /// The owner; may be left out while the books have one.
+            #[arg(long)]
+            owner: Option<PartyId>,
+        },
+        /// Shows the Lohnsteuerbescheinigung of an employment for a calendar year.
+        WageTaxCertificate {
+            /// The employment.
+            #[arg(long)]
+            employment: librotenado::payroll::EmploymentId,
+            /// The calendar year.
+            #[arg(long)]
+            year: u16,
+        },
+        /// Shows the Beitragsnachweis of an owner to one health insurer for the months of a period.
+        Contributions {
+            /// The company number (Betriebsnummer) of the insurer.
+            #[arg(long)]
+            insurer: String,
+            /// The first day.
+            #[arg(long)]
+            from: Date,
+            /// The last day.
+            #[arg(long)]
+            to: Date,
+            /// The owner; may be left out while the books have one.
+            #[arg(long)]
+            owner: Option<PartyId>,
+        },
+        /// Reopens the latest closing of an owner: the period it closed is open again; nothing is deleted.
+        Reopen {
+            /// Why it is reopened.
+            #[arg(long)]
+            reason: String,
+            /// The owner; may be left out while the books have one.
+            #[arg(long)]
+            owner: Option<PartyId>,
+        },
+        /// Lists the filings of the books, or prepares, submits or asks about one; without an action, `list`.
+        Filing {
+            #[arg(command)]
+            action: FilingAction,
+        },
+        /// Shows the adapter that submits filings in a country, or sets it – with the token from
+        /// SPEZADO_ADAPTER_TOKEN, in the environment rather than on the command line.
+        Adapter {
+            /// The country, e.g. DE.
+            country: librotenado::Country,
+            /// Its address: https://…, or http://127.0.0.1:… on this device.
+            url: Option<String>,
+        },
+        /// Shows what needs review.
+        Check,
+        /// Writes the events of the books as JSON Lines to standard output.
+        Export,
+        /// Reads events exported as JSON Lines: new books, or more events of books held here.
+        Import {
+            /// The file.
+            file: PathBuf,
+        },
+        /// Starts the terminal interface – also to set up the first books.
+        Tui {
+            /// The language: de or en; default: the workspace's, else the system's.
+            #[arg(long)]
+            lang: Option<String>,
+        },
+        /// Serves the API and the web app on this device, at http://127.0.0.1:PORT – or, with --listen, to other
+        /// devices over TLS with a certificate of this workspace's own. Creates the workspace if there is none; takes
+        /// the pairing code from SPEZADO_PAIRING_CODE if set (for apps that start spezado themselves).
+        Serve {
+            /// The port on this device.
+            #[arg(long, default = "8048")]
+            port: u16,
+            /// An address to listen on for other devices, e.g. 0.0.0.0:8443; they are served over TLS only.
+            #[arg(long)]
+            listen: Option<std::net::SocketAddr>,
+            /// The name other devices reach this one by; default: the name of this computer.
+            #[arg(long)]
+            host: Option<String>,
+            /// Serve people instead of devices, as this file in TOML says: they sign in at an OpenID provider and see the
+            /// books somebody let them into.
+            #[arg(long, conflicts = "port", conflicts = "listen", conflicts = "host")]
+            server: Option<PathBuf>,
+        },
+        /// On a server: who has signed in and what they may do in the books; with PERSON and --rights, lets them in or
+        /// takes them out. Stop the server first.
+        People {
+            /// Their address or account.
+            #[arg(requires = "rights")]
+            person: Option<String>,
+            /// What they may do in the books.
+            #[arg(long, requires = "person", values = PersonRights::NAMES)]
+            rights: Option<PersonRights>,
+        },
+        /// Runs the server on this device with an icon in the menu bar or the system tray: open the web app, pair a
+        /// device, start at login, quit. Creates the workspace if there is none; takes the pairing code from
+        /// SPEZADO_PAIRING_CODE if set.
+        #[cfg(feature = "tray")]
+        Tray {
+            /// The port on this device.
+            #[arg(long, default = "8048")]
+            port: u16,
+        },
+        /// Whether spezado starts at login – with its icon where this build has one, else as the server alone.
+        Autostart {
+            /// on or off; without, tells whether it does.
+            #[arg(values = Switch::NAMES)]
+            state: Option<Switch>,
+            /// The port the server listens on.
+            #[arg(long, default = "8048")]
+            port: u16,
+        },
+        /// Writes the description of the API in OpenAPI to standard output.
+        Openapi,
+        /// Synchronises books with other devices through a relay, end-to-end encrypted; without an action, `all`.
+        Sync {
+            #[arg(command)]
+            action: SyncAction,
+        },
+    }
 }
-
-#[cfg(feature = "tray")]
-commands_with! {
-    /// Runs the server on this device with an icon in the menu bar or the system tray: open the web app, pair a
-    /// device, start at login, quit. Creates the workspace if there is none; takes the pairing code from
-    /// SPEZADO_PAIRING_CODE if set.
-    Tray {
-        /// The port on this device.
-        #[arg(long, default = "8048")]
-        port: u16,
-    },
-}
-#[cfg(not(feature = "tray"))]
-commands_with!();
 
 kernoid_runtime::commands! {
     enum SyncAction {
@@ -785,7 +774,7 @@ fn main() -> Result<()> {
         }
         Commands::Serve { port, listen, host, server: None } => {
             let listen = listen.unwrap_or_else(|| std::net::SocketAddr::from(([127, 0, 0, 1], port)));
-            let host = host.unwrap_or_else(|| gethostname::gethostname().to_string_lossy().into_owned());
+            let host = host.unwrap_or_else(start::host_name);
             let pairing = start::pairing_code_given()?;
             spezado_api::serve(
                 workspace,

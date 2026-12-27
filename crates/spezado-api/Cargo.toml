@@ -12,7 +12,7 @@ readme = "README.md"
 keywords = ["accounting", "api", "openapi", "http"]
 categories = ["finance", "web-programming::http-server"]
 # The web app is built into web/ (ignored by git) and packed with the crate, so that it builds from crates.io.
-include = ["src/**", "web/**", "README.md", "LICENSE"]
+include = ["build.rs", "src/**", "web/**", "README.md", "LICENSE"]
 
 [lints]
 workspace = true
@@ -20,17 +20,16 @@ workspace = true
 [dependencies]
 axum = "0.8.9"
 futures-util = "0.3.34"
-ipnet = { version = "2.12.3", features = ["serde"] }
 jiff = "1.0.3"
 kernoid-auth.workspace = true
 kernoid-codec = { workspace = true, features = ["zip"] }
 kernoid-core.workspace = true
 kernoid-crypt = { workspace = true, features = ["pki", "secret"] }
-kernoid-runtime = { workspace = true, features = ["read", "serve"] }
+kernoid-embed = { workspace = true, features = ["axum"] }
+kernoid-runtime = { workspace = true, features = ["net", "read", "serve"] }
 librotenado.workspace = true
 rustls = { version = "0.23.46", default-features = false }
 tokio-rustls = { version = "0.26.6", default-features = false }
-rust-embed = { version = "8.13.0", features = ["mime-guess"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 spezado-service.workspace = true
@@ -38,6 +37,9 @@ spezado-core.workspace = true
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "signal", "time"] }
 utoipa = { version = "6.0.0", features = ["axum_extras"] }
+
+[build-dependencies]
+kernoid-embed.workspace = true
 
 [dev-dependencies]
 aws-lc-rs = { version = "1.19.0", features = ["ring-io"] }

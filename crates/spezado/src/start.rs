@@ -4,7 +4,10 @@
 
 use std::path::{Path, PathBuf};
 
-use kernoid_runtime::error::{Context, Result};
+use kernoid_runtime::{
+    error::{Context, Result},
+    system,
+};
 use librotenado::PartyId;
 use spezado_service::{Workspace, new_id};
 
@@ -14,7 +17,7 @@ pub fn directory(given: Option<PathBuf>) -> Result<PathBuf> {
         Some(directory) => directory,
         None => match std::env::var_os("SPEZADO_DIR") {
             Some(directory) => directory.into(),
-            None => dirs::data_dir().context("no data directory; give --dir")?.join("spezado"),
+            None => system::data_dir().context("no data directory; give --dir")?.join("spezado"),
         },
     })
 }
@@ -51,6 +54,11 @@ pub fn pairing_code_given() -> Result<Option<String>> {
         .ok()
         .filter(|code| code.len() >= 16 && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
     code.map(Some).context("SPEZADO_PAIRING_CODE: at least 16 letters, digits, - or _")
+}
+
+/// This computer's name, under which other devices find it.
+pub fn host_name() -> String {
+    system::host_name().unwrap_or_else(|| "localhost".to_owned())
 }
 
 /// Eight random hexadecimal digits, for a device name.

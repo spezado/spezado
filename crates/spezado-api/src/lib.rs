@@ -15,7 +15,7 @@ use axum::{
     extract::{Request, State},
     http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
-    response::{Html, IntoResponse, Response},
+    response::{IntoResponse, Response},
 };
 use kernoid_codec::hex;
 use kernoid_crypt::secret;
@@ -270,38 +270,15 @@ async fn authorise(State(api): State<Api>, headers: HeaderMap, request: Request,
 }
 
 /// The web app, built by `pnpm build` in `web/` and embedded into this crate; a build without it serves the API alone.
-#[derive(rust_embed::Embed)]
-#[folder = "web"]
-#[allow_missing = true]
-struct WebApp;
+static WEB: kernoid_embed::Folder = kernoid_embed::folder!("web");
 
 /// What the web app may load: itself only – no script, style, font or connection elsewhere, no frames.
 const POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
 font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 /// A file of the web app; any other path is the app itself, which routes by the address.
-async fn web_app(uri: axum::http::Uri) -> Response {
-    let path = uri.path().trim_start_matches('/');
-    let (file, path) = match WebApp::get(path) {
-        Some(file) if !path.is_empty() => (file, path),
-        _ => match WebApp::get("index.html") {
-            Some(file) => (file, "index.html"),
-            None => return Html(NO_WEB_APP).into_response(),
-        },
-    };
-    // Built files carry their hash in their name and never change; the page itself is asked for every time.
-    let cache = if path.starts_with("assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
-    (
-        [
-            (header::CONTENT_TYPE, file.metadata.mimetype().to_owned()),
-            (header::CACHE_CONTROL, cache.to_owned()),
-            (header::CONTENT_SECURITY_POLICY, POLICY.to_owned()),
-            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
-            (header::REFERRER_POLICY, "no-referrer".to_owned()),
-        ],
-        file.data,
-    )
-        .into_response()
+async fn web_app(uri: axum::http::Uri, headers: axum::http::HeaderMap) -> Response {
+    kernoid_embed::Web::new(&WEB, POLICY).not_built(NO_WEB_APP).answer(uri.path(), &headers)
 }
 
 /// The page shown where the web app is not built into the binary.

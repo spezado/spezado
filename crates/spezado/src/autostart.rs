@@ -6,6 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use kernoid_runtime::error::{Context, Result};
+#[cfg(not(target_os = "windows"))]
+use kernoid_runtime::system;
 
 /// The name of the entry, the same on every platform.
 const NAME: &str = "app.spezado";
@@ -57,7 +59,7 @@ pub fn arguments(directory: Option<&Path>, port: u16) -> Vec<String> {
 
 #[cfg(not(target_os = "windows"))]
 fn home() -> Result<std::path::PathBuf> {
-    dirs::home_dir().context("no home directory")
+    system::home_dir().context("no home directory")
 }
 
 #[cfg(target_os = "macos")]
@@ -152,7 +154,7 @@ mod platform {
     use std::path::PathBuf;
 
     fn entry() -> Result<PathBuf> {
-        let config = dirs::config_dir().map(Ok).unwrap_or_else(|| home().map(|home| home.join(".config")))?;
+        let config = system::config_dir().map(Ok).unwrap_or_else(|| home().map(|home| home.join(".config")))?;
         Ok(config.join("autostart").join(format!("{NAME}.desktop")))
     }
 

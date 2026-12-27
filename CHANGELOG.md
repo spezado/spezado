@@ -23,14 +23,17 @@
   any other –, see the books somebody let them into, to read, write or manage them, and the journal names who recorded
   what ([A server for several people](docs/server.md)). `spezado people` on the command line; API: `/session`,
   `/books/{books}/people`, `rights` of books, `by` in the journal.
-- Security updates and dependencies at least two weeks old: tao 0.37.2 (RUSTSEC-2026-0717).
+- Dependencies at least two weeks old.
 - The web app shows several sets of books: a choice at the top, and new ones beside those there are.
 - Serving, TLS, tokens, QR codes and ZIP files are kernoid's, too: `serve --listen` speaks HTTP/2, bounds what one address
   may ask, and a new certificate holds for 20 years; paired devices and certificates made before stay valid.
 - **The command line is read by kernoid's `kernoid-runtime`** instead of clap: the same commands, options, answers and
   exit codes; only the help looks a little different. `spezado employment`, `spezado filing` and `spezado sync` may say
-  what they do without more: `employment list`, `filing list`, `sync all`. A value that is a negative number stands
-  behind `=` everywhere: `--text=-5`.
+  what they do without more: `employment list`, `filing list`, `sync all`.
+- **`spezado tray` on Linux, too**: the icon speaks to the desktop over D-Bus and needs no GTK, so the programs of a
+  release have it there as well, and `spezado autostart on` starts it at login. Where the desktop shows no icons, spezado
+  says so and serves without one.
+- The browser keeps the web app and asks only whether it changed.
 - **On crates.io:** from this release on, spezado is published there with all its crates: `cargo install --locked
   spezado` builds the program with the web app.
 - The description of the API, `api/openapi.json`, names its licence: MIT.
@@ -39,7 +42,9 @@
   `spezado-service`, `spezado-law-de` the module `de` of `spezado-law`. Closed periods name the German module
   `spezado-law-de` as before. `spezado-test-relay` is gone: the tests take their relay from `kernoid-relay`, feature
   `testing`.
-- On kernoid 0.11, aktujo 0.8 and librotenado 0.26: `kernoid-core` and `kernoid-runtime` in place of `kernoid-base` and
+- Less from outside: the icon, the embedded web app, the folders of the system and the web app's typed client are
+  kernoid's now (`kernoid-desktop`, `kernoid-embed`, `kernoid-runtime`, `@kernoid/sdk/openapi`).
+- On kernoid 0.12, aktujo 0.8 and librotenado 0.26: `kernoid-core` and `kernoid-runtime` in place of `kernoid-base` and
   `kernoid-config`, `aktujo-service` in place of `aktujo-sdk`.
 
 - **Payroll and taxes in the web app and the terminal:** the pages *Payroll* (employees, payslips computed and booked,

@@ -44,11 +44,6 @@ allow = [
 crate = "librotenado"
 allow = ["CC-BY-4.0"]
 
-# Apache-2.0 with an exception that only grants more: a build dependency of GTK for the system tray on Linux.
-[[licenses.exceptions]]
-crate = "target-lexicon"
-allow = ["Apache-2.0 WITH LLVM-exception"]
-
 # SQLCipher encrypts the workspace: SQLite's blessing (public domain) and libtomcrypt's WTFPL, both permissive.
 [[licenses.exceptions]]
 crate = "sqlcipher-src"
