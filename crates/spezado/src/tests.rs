@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The command line, kept as test data, so that nothing people and scripts use goes or changes unnoticed.
 
-use std::{ffi::OsString, fmt::Write as _};
+use std::{ffi::OsString, fmt::Write as _, path::Path};
 
 use kernoid_runtime::cli::program;
+use spezado_service::{KeyPlace, Workspace};
 
-use super::{Cli, arguments};
+use super::{Cli, arguments, not_opened};
 
 /// Every command with its arguments, without `tray`, which only a build with that feature has.
 fn outline() -> String {
@@ -52,4 +53,16 @@ fn the_command_line_is_the_kept_one() {
     for (kept, now) in kept.lines().zip(now.lines()) {
         assert_eq!(kept, now);
     }
+}
+
+#[test]
+fn only_a_missing_workspace_is_to_be_created() {
+    let folder = std::env::temp_dir().join(format!("spezado-not-opened-{}", std::process::id()));
+    let told = |folder: &Path| format!("{:#}", not_opened(Workspace::open(folder).err().unwrap(), Path::new("books")));
+    assert_eq!(told(&folder), "books – create one with `spezado init`: no workspace here yet");
+    drop(Workspace::create_with(&folder, "laptop".parse().unwrap(), KeyPlace::Workspace).unwrap());
+    std::fs::remove_file(folder.join("workspace.key")).unwrap();
+    let without_key = told(&folder);
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert!(without_key.starts_with("books: the key of this workspace is not in "), "{without_key}");
 }

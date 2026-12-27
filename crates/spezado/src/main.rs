@@ -2,14 +2,19 @@
 //! spezado on the command line: set up books, book, reverse, read the journal, balances and reports, close periods,
 //! prepare and submit filings, review, export and import. Everything goes through the workspace of `spezado-service`.
 
-use std::{collections::BTreeMap, ffi::OsString, io::Write, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    ffi::OsString,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 use kernoid_codec::qr::QrCode;
 use kernoid_runtime::{
     bail,
     cli::{self, Stop},
     ensure,
-    error::{Context, Result},
+    error::{Context, Error, Result},
     format_err,
 };
 use librotenado::{
@@ -17,7 +22,7 @@ use librotenado::{
     PartyId, Person, Posting,
 };
 use spezado_core::{Command, format_amount, parse_amount};
-use spezado_service::{KeyPlace, Party, Rights, Workspace, new_id};
+use spezado_service::{AppError, KeyPlace, Party, Rights, Workspace, new_id};
 
 mod autostart;
 mod start;
@@ -703,6 +708,13 @@ fn arguments(given: Vec<OsString>) -> Result<Cli, Stop> {
     Ok(cli)
 }
 
+/// Why the workspace did not open: `spezado init` helps only where there is none – not where its key stayed locked.
+fn not_opened(error: AppError, directory: &Path) -> Error {
+    let hint = if matches!(error, AppError::NoWorkspace) { " – create one with `spezado init`" } else { "" };
+    let context = format!("{}{hint}", directory.display());
+    Error::from(error).context(context)
+}
+
 /// Whether a command creates the workspace if there is none: the terminal interface and the server.
 fn starts_from_nothing(command: &Commands) -> bool {
     match command {
@@ -749,8 +761,7 @@ fn main() -> Result<()> {
     if starts_from_nothing(&cli.command) {
         start::ensure_workspace(&directory)?;
     }
-    let mut workspace = Workspace::open(&directory)
-        .with_context(|| format!("{} – create one with `spezado init`", directory.display()))?;
+    let mut workspace = Workspace::open(&directory).map_err(|error| not_opened(error, &directory))?;
     start::tell_moved(&workspace);
     match cli.command {
         Commands::Init { .. } | Commands::Autostart { .. } => unreachable!("handled above"),
