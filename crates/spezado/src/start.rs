@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use kernoid_runtime::error::{Context, Result};
 use librotenado::PartyId;
 use spezado_service::{Workspace, new_id};
 

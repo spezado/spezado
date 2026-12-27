@@ -4,8 +4,8 @@
     "title": "spezado",
     "description": "The open API of spezado: free accounting for everyone.",
     "license": {
-      "name": "AGPL-3.0-or-later",
-      "identifier": "AGPL-3.0-or-later"
+      "name": "MIT",
+      "identifier": "MIT"
     },
     "version": "0.4.0"
   },

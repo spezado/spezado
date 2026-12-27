@@ -5,7 +5,10 @@
 
 use std::net::SocketAddr;
 
-use anyhow::{Context, Result};
+use kernoid_runtime::{
+    ensure,
+    error::{Context, Result},
+};
 use spezado_api::Pairing;
 use spezado_service::Workspace;
 use tao::{
@@ -173,13 +176,13 @@ pub fn run(
 /// The icon: on macOS the mark in black, a template the menu bar colours itself; elsewhere the small icon in colour.
 fn icon() -> Result<Icon> {
     #[cfg(target_os = "macos")]
-    let bytes = &include_bytes!("../../../brand/png/spezado-mark-black-256.png")[..];
+    let bytes = &include_bytes!("../assets/spezado-mark-black-256.png")[..];
     #[cfg(not(target_os = "macos"))]
-    let bytes = &include_bytes!("../../../brand/png/spezado-icon-small-32.png")[..];
+    let bytes = &include_bytes!("../assets/spezado-icon-small-32.png")[..];
     let mut reader = png::Decoder::new(std::io::Cursor::new(bytes)).read_info()?;
     let mut rgba = vec![0; reader.output_buffer_size().context("the size of the icon")?];
     let info = reader.next_frame(&mut rgba)?;
-    anyhow::ensure!(info.color_type == png::ColorType::Rgba, "the icon is not RGBA");
+    ensure!(info.color_type == png::ColorType::Rgba, "the icon is not RGBA");
     rgba.truncate(info.buffer_size());
     Ok(Icon::from_rgba(rgba, info.width, info.height)?)
 }

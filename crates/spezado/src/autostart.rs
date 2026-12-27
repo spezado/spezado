@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use kernoid_runtime::error::{Context, Result};
 
 /// The name of the entry, the same on every platform.
 const NAME: &str = "app.spezado";
@@ -116,6 +116,7 @@ mod platform {
 #[cfg(target_os = "windows")]
 mod platform {
     use super::*;
+    use kernoid_runtime::ensure;
     use std::process::Command;
 
     const RUN: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
@@ -133,13 +134,13 @@ mod platform {
         for argument in arguments {
             line.push_str(&format!(" \"{argument}\""));
         }
-        anyhow::ensure!(reg(&["add", RUN, "/v", NAME, "/t", "REG_SZ", "/d", &line, "/f"])?, "reg add {RUN}");
+        ensure!(reg(&["add", RUN, "/v", NAME, "/t", "REG_SZ", "/d", &line, "/f"])?, "reg add {RUN}");
         Ok(())
     }
 
     pub fn disable() -> Result<()> {
         if enabled()? {
-            anyhow::ensure!(reg(&["delete", RUN, "/v", NAME, "/f"])?, "reg delete {RUN}");
+            ensure!(reg(&["delete", RUN, "/v", NAME, "/f"])?, "reg delete {RUN}");
         }
         Ok(())
     }

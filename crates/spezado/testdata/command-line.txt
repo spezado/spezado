@@ -1,0 +1,188 @@
+(program)
+  --dir
+  --books
+init
+  --device
+books
+set-up
+  --name required
+  --legal-form
+  --country default=DE
+  --from required
+  --currency default=EUR
+  --year-start default=1
+  --year-start-day
+  --accounting
+  --vat
+  --vat-basis default=accrual
+  --vat-period default=quarter
+  --chart
+  --vat-extended switch
+  --region
+  --trade-tax-multiplier
+book
+  --date required
+  --text required
+  --owner
+  <lines> required repeated
+reverse
+  <event> required
+  --date required
+  --text required
+journal
+  --from
+  --to
+balance
+  --until
+report
+  <report>
+  --from required
+  --to required
+  --owner
+close
+  --to required
+  --owner
+trade-tax
+  <multiplier>
+  --from
+  --owner
+income-tax
+  --year required
+  --joint
+  --other-income
+  --deductions
+  --losses
+  --church
+  --child-benefit
+  --extraordinary
+  --partnership-income
+  --partnership-trade-base
+  --partnership-trade-tax
+  --capital-income
+  --child-allowances
+  --single-parent-children
+  --owner
+profit-tax
+  --year required
+  --income-losses
+  --trade-losses
+  --land-reduction
+  --turnover-and-wages
+  --holding
+  --hidden-distributions
+  --hidden-contributions
+  --group-compensation
+  --group-income
+  --group-trade-income
+  --interest-carryforward
+  --ebitda-carryforward
+  --group
+  --interest-exception
+  --owner
+employment
+employment list
+employment add
+  --name required
+  --start required
+  --end
+  --number
+  --born
+  --class
+  --flat switch
+  --short-term switch
+  --household switch
+  --active-pension switch
+  --pension-start-year
+  --pension-start-monthly
+  --children
+  --church
+  --insurer required
+  --groups default=1111
+  --person-group default=101
+  --additional-rate
+  --childless switch
+  --care-children default=0
+  --saxony switch
+  --u1
+  --u2
+  --owner
+payslip
+  --employment
+  --month
+  --corrects
+  --paid
+  --wage
+  --one-off
+  --compensation
+  --in-kind
+  --tax-free
+  --deduction
+  --pension
+  --record switch
+obligations
+  --year
+  --owner
+wage-tax-certificate
+  --employment required
+  --year required
+contributions
+  --insurer required
+  --from required
+  --to required
+  --owner
+reopen
+  --reason required
+  --owner
+filing
+filing list
+filing prepare
+  <report> required
+  --from required
+  --to required
+  --owner
+filing submit
+  <filing> required
+  --test switch
+filing refresh
+  <filing> required
+adapter
+  <country> required
+  <url>
+check
+export
+import
+  <file> required
+tui
+  --lang
+serve
+  --port default=8048
+  --listen
+  --host
+  --server
+people
+  <person>
+  --rights
+autostart
+  <state>
+  --port default=8048
+openapi
+sync
+sync all
+sync start
+  <relay> required
+  --key
+  --name
+sync invite
+  --rights default=manage
+  --until
+sync remove
+  <who> required
+sync join
+  <invitation> required
+  --name
+sync recover
+  <relay> required
+  <space> required
+  <code> required
+  --name
+sync devices

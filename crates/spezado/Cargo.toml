@@ -7,7 +7,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["accounting", "bookkeeping", "tax", "invoice", "cli"]
+categories = ["finance", "command-line-utilities"]
 default-run = "spezado"
 
 [lints]
@@ -24,22 +27,21 @@ path = "src/bin/spezado-tray.rs"
 required-features = ["tray"]
 
 [dependencies]
-anyhow = "=1.0.104"
-clap = { version = "=4.6.7", features = ["derive"] }
-dirs = "=7.0.0"
-gethostname = "=1.1.0"
+dirs = "7.0.0"
+gethostname = "1.1.0"
 kernoid-codec = { workspace = true, features = ["qr"] }
+kernoid-runtime = { workspace = true, features = ["cli", "error"] }
 librotenado.workspace = true
-png = { version = "=0.18.1", optional = true }
-serde_json = "=1.0.157"
+png = { version = "0.18.1", optional = true }
+serde_json = "1.0.157"
 spezado-api.workspace = true
 spezado-service.workspace = true
 spezado-core.workspace = true
 
 spezado-tui.workspace = true
-tao = { version = "=0.37.2", optional = true }
-tokio = { version = "=1.54.1", features = ["macros", "signal", "sync"] }
-tray-icon = { version = "=0.26.1", optional = true }
+tao = { version = "0.37.2", optional = true }
+tokio = { version = "1.54.1", features = ["macros", "signal", "sync"] }
+tray-icon = { version = "0.26.1", optional = true }
 
 [features]
 # `spezado tray`: the server with an icon in the menu bar or the system tray. Needs GTK on Linux, so the release builds

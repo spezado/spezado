@@ -31,12 +31,19 @@ cargo run -- --dir /tmp/spezado book --date 2026-02-10 --text "Paper" 4930=12.40
 The web app in `web/` needs Node 26 and pnpm:
 
 ```sh
-cd web && pnpm install && pnpm api && pnpm check && pnpm build   # then cargo build embeds web/dist
+cd web && pnpm install && pnpm api && pnpm check && pnpm build   # then cargo build embeds it
 pnpm dev                                                         # while `cargo run -- serve` runs
 ```
 
-Dependencies have exact versions, each the newest that is at least 14 days old: `scripts/check-age.py --fix` for
-Cargo, `minimumReleaseAge` in `web/pnpm-workspace.yaml` for pnpm. A fix for a security advisory may be younger.
+`pnpm build` writes the web app into `crates/spezado-api/web/`, which git ignores and the crate on crates.io carries.
+
+Dependencies have open ranges in `Cargo.toml` (`"1.0.230"`, not `"=1.0.230"`), pinned by `Cargo.lock`, and exact versions
+in `web/package.json`; each is the newest that is at least 14 days old: `scripts/check-age.py --fix` for Cargo,
+`minimumReleaseAge` in `web/pnpm-workspace.yaml` for pnpm. A fix for a security advisory may be younger. Each has its
+reason in `dependencies.toml`: what kernoid or a few lines of our own can do needs none.
+
+The command line is kept as test data in `crates/spezado/testdata/`: `UPDATE_TESTDATA=1 cargo test -p spezado
+command_line` writes it anew, and the diff shows what changed for people and scripts.
 
 ## Where things go
 
@@ -56,7 +63,8 @@ protocol, librotenado, not here.
 
 - **Licence:** AGPL-3.0-or-later, an SPDX header in every source file; files that cannot carry one are listed in
   `REUSE.toml`. The documentation's text in `docs/` is CC BY 4.0. Code that belongs in the protocol goes to librotenado (MIT) – written there, never copied from here.
-  The brand is changed in [spezado/brand](https://github.com/spezado/brand) and copied to `brand/`, never edited here.
+  The brand is changed in [spezado/brand](https://github.com/spezado/brand) and copied to
+  `brand/`, `crates/spezado-service/fonts/` and `crates/spezado/assets/`, never edited here.
 - **Everything included:** no feature behind a payment, licence key or unlock; law modules are free software only.
 - **No telemetry:** only connections that are technically needed or that users start themselves.
 - **Events are the truth:** never change or delete a booking – reverse it. What does not fit goes to the review list.

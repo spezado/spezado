@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
 
 - **spezado stands on [kernoid](https://kernoid.dev)** for everything that is not accounting: encrypted spaces, their
   relay and storage. The workspace is encrypted on the device – the database with SQLCipher, each original with a key
@@ -27,6 +27,13 @@
 - The web app shows several sets of books: a choice at the top, and new ones beside those there are.
 - Serving, TLS, tokens, QR codes and ZIP files are kernoid's, too: `serve --listen` speaks HTTP/2, bounds what one address
   may ask, and a new certificate holds for 20 years; paired devices and certificates made before stay valid.
+- **The command line is read by kernoid's `kernoid-runtime`** instead of clap: the same commands, options, answers and
+  exit codes; only the help looks a little different. `spezado employment`, `spezado filing` and `spezado sync` may say
+  what they do without more: `employment list`, `filing list`, `sync all`. A value that is a negative number stands
+  behind `=` everywhere: `--text=-5`.
+- **On crates.io:** from this release on, spezado is published there with all its crates: `cargo install --locked
+  spezado` builds the program with the web app.
+- The description of the API, `api/openapi.json`, names its licence: MIT.
 - The container image runs `spezado serve`; `deploy/compose.yaml` starts kernoid's relay.
 - For those who work on spezado: the crates are named and cut as in every falkOSS project. `spezado-app` is now
   `spezado-service`, `spezado-law-de` the module `de` of `spezado-law`. Closed periods name the German module
@@ -149,7 +156,7 @@
   year, earlier years as retained earnings – without a closing booking (librotenado 0004). It balances now, also
   as a filing.
 
-## 0.3.0 – 2026-10-29
+## [0.3.0] – 2026-10-29
 
 spezado in the menu bar, and for apps that install it themselves. Still a preview – the German mappings are drafts
 until tax advisers have reviewed them.
@@ -163,7 +170,7 @@ until tax advisers have reviewed them.
   pairing code from `SPEZADO_PAIRING_CODE` (at least 16 letters, digits, `-` or `_`) – in the environment rather
   than on the command line, where others on the device could read it.
 
-## 0.2.0 – 2026-10-29
+## [0.2.0] – 2026-10-29
 
 Books on several devices, and shared with other people: synchronised through a relay, end-to-end encrypted. Still a
 preview – the German mappings are drafts until tax advisers have reviewed them. Data follows librotenado 0.6.
@@ -183,7 +190,7 @@ preview – the German mappings are drafts until tax advisers have reviewed them
   licensed freely. The brand kit moved to its own repository, spezado/brand; `brand/` keeps copies of what spezado
   uses, the artwork under CC BY-ND 4.0, Domitian under OFL-1.1.
 
-## 0.1.0 – 2026-10-29
+## [0.1.0] – 2026-10-29
 
 The first release, a preview: a freelancer's year in the terminal and in the web app, in German and English. Not for
 a real tax return yet – the German mappings (VAT return, Anlage EÜR, SKR 03/04) are drafts until tax advisers have

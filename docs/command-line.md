@@ -20,11 +20,11 @@ where the workspace holds several sets of books, `--books`; `spezado help <comma
 | `check` | what needs review |
 | `close` | closes an owner's books up to a date |
 | `reopen` | reopens the latest closing, with `--reason`; nothing is deleted |
-| `filing` | lists the filings; `prepare`, `submit [--test]`, `refresh` ([Filings](filings.md)) |
+| `filing` | lists the filings (`list`); `prepare`, `submit [--test]`, `refresh` ([Filings](filings.md)) |
 | `adapter` | shows or sets the adapter that submits filings in a country, the token from `SPEZADO_ADAPTER_TOKEN` |
 | `export`, `import` | the events of the books as JSON Lines, out and in |
 | `people` | on a server: who has signed in and what they may do in the books; `people <address> --rights read\|write\|manage\|none` ([A server for several people](server.md)) |
-| `sync` | synchronises books with other devices and people: `start`, `invite --rights`, `join`, `recover`, `devices`, `remove` ([Synchronisation](sync.md)) |
+| `sync` | synchronises books with other devices and people (`all`); `start`, `invite --rights`, `join`, `recover`, `devices`, `remove` ([Synchronisation](sync.md)) |
 | `tui`, `serve` | the terminal; the web app and API – `serve --listen 0.0.0.0:8443` for other devices, over TLS ([The web app](web-app.md)) |
 | `openapi` | the description of the API |
 

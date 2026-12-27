@@ -12,8 +12,10 @@ CC BY 4.0 specification); the design is in [docs/spec.md](docs/spec.md).
 Version 0.4.0, a preview (`CHANGELOG.md`): milestones 0 to 3 and 5 – core, terminal interface, bank, API, web app and
 synchronisation –, receipts, a server for several people and `spezado tray` with autostart, on librotenado, kernoid and
 aktujo. The crates and what goes where are listed in CONTRIBUTING.md; the plan is in
-[docs/spec.md](docs/spec.md). Releases: a tag `v*` runs `.github/workflows/release.yml` – binaries with the web app
-embedded for Linux, macOS and Windows, published as a pre-release with the notes of `CHANGELOG.md`.
+[docs/spec.md](docs/spec.md). Releases: a tag `vX.Y.Z` on a commit of `main` runs `.github/workflows/release.yml` –
+it builds the binaries with the web app for Linux, macOS and Windows, waits once for a maintainer's approval (environment
+`release`), publishes the crates on crates.io (environment `crates-io`) and the container image, and makes the release
+on GitHub with the notes of `CHANGELOG.md`; before 1.0 a pre-release. `scripts/release-check.sh X.Y.Z` says what is missing.
 
 Documentation (`docs/`, Jekyll with Just the Docs, published to spezado.dev by `.github/workflows/docs.yml`): the
 guides and the design (`docs/spec.md`, at `/design.html`) in `docs/`; `docs/prepare.sh` brings in the changelog and
@@ -57,14 +59,14 @@ terminal, the web app, the command line and the API.
   `records.rs` (files up to 32 MB as the raw body; a document read waits an hour for its decision under a pending
   id); `api/openapi.json` is written by `cargo run -- openapi > api/openapi.json` and a test fails when it is out of
   date. The web app is embedded from
-  `web/dist` (rust-embed, a strict Content-Security-Policy, any other path is the app); without a build the API is
+  the crate's `web/`, which `pnpm build` writes (rust-embed, a strict Content-Security-Policy, any other path is the app); without a build the API is
   served alone.
   `server.rs`: `serve --server`, people instead of devices – sign-in by `kernoid-auth`, `asks` says for every route which
   right it takes (a route not named is closed: name new ones there), `WHO` carries the person to `Api::run`, which has the
   workspace act for them; `spezado-service/src/people.rs` keeps people and rights, the store who wrote what (`WrittenFor`).
 - `web/` – the web app: Svelte 5 + Vite without SvelteKit, TypeScript 6, pnpm, Node 26. `pnpm api` writes
   `src/lib/api-types.ts` from `api/openapi.json` (CI checks it is current), `pnpm check` (svelte-check, no
-  warnings), `pnpm build` → `dist/`. Own small components (the account search is a WAI-ARIA combobox), texts in
+  warnings), `pnpm build` → `crates/spezado-api/web/`. Own small components (the account search is a WAI-ARIA combobox), texts in
   `src/lib/i18n.ts` – English is the source, German must have every English key –, the brand in `src/brand.css`, a hash router
   (`#/overview`, `#/journal`, `#/bank`, `#/documents`, `#/invoices`, `#/accounts`, `#/reports`,
   `#/review`, `#/closing`, `#/book`), live updates by Server-Sent Events. Develop with `spezado serve` running and
@@ -100,8 +102,9 @@ terminal, the web app, the command line and the API.
 
 The brand kit lives in its own repository, [spezado/brand](https://github.com/spezado/brand) (generator MIT, artwork
 CC BY-ND 4.0, Domitian OFL-1.1): two folder spines, ink and copper bronze as equals; wordmark in Domitian. `brand/`
-here holds copies of what spezado uses – the fonts for invoice PDFs, `web/` for the documentation, the lockups for the
-README. Change the brand there and copy; never edit the copies.
+here holds copies of what spezado uses – `web/` for the documentation, the lockups for the README; the fonts for invoice
+PDFs are in `crates/spezado-service/fonts/`, the icons of the menu bar in `crates/spezado/assets/`, so that the crates
+carry them. Change the brand there and copy; never edit the copies.
 
 ## Licences
 
@@ -115,8 +118,8 @@ README. Change the brand there and copy; never edit the copies.
 ## Rules
 
 - `cargo fmt`, `cargo clippy --all-targets` (no warnings) and `cargo test` before every commit; keep
-  `docs/spec.md` in step with what is decided. After changing dependencies: exact versions at least 14 days old
-  (`scripts/check-age.py`, pnpm's `minimumReleaseAge`) and `cargo deny check`.
+  `docs/spec.md` in step with what is decided. After changing dependencies: open ranges in `Cargo.toml`, versions at least 14 days old in
+  `Cargo.lock` (`scripts/check-age.py`, pnpm's `minimumReleaseAge`), a reason for each in `dependencies.toml`, and `cargo deny check`.
 - English in code, docs and commits; commits signed off (`git commit -s`).
 - No personal data in tracked files (names, paths like `/Users/…`, hostnames, keys).
 - Claims need a source; unverified statements are marked **OPEN**. Legal and tax content is a draft, not advice.

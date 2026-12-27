@@ -14,7 +14,7 @@ use librotenado::{AccountId, Booking, BooksId, Date, Money, Names, PartyId, Pers
 use serde::Deserialize;
 use spezado_core::{Command, parse_amount};
 use spezado_service::{Party, SimpleEntry, Workspace, today};
-use tokio_stream::wrappers::BroadcastStream;
+use tokio::sync::broadcast::{Receiver, error::RecvError};
 use utoipa::{IntoParams, OpenApi};
 
 use crate::{Api, ApiError, dto};
@@ -22,7 +22,11 @@ use crate::{Api, ApiError, dto};
 /// The description of the API in OpenAPI.
 #[derive(Debug, OpenApi)]
 #[openapi(
-    info(title = "spezado", description = "The open API of spezado: free accounting for everyone."),
+    info(
+        title = "spezado",
+        description = "The open API of spezado: free accounting for everyone.",
+        license(name = "MIT", identifier = "MIT")
+    ),
     paths(
         pair,
         regions,
@@ -261,16 +265,29 @@ async fn revoke(State(api): State<Api>, Path(device): Path<String>) -> Result<()
     .await
 }
 
+/// What a channel sends, as a stream until the channel closes. A reader that fell behind goes on with the oldest message
+/// that is left.
+fn stream_of<T: Clone + Send + 'static>(receiver: Receiver<T>) -> impl Stream<Item = T> + Send {
+    futures_util::stream::unfold(receiver, |mut receiver| async move {
+        loop {
+            match receiver.recv().await {
+                Ok(message) => return Some((message, receiver)),
+                Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Closed) => return None,
+            }
+        }
+    })
+}
+
 /// Server-Sent Events: `changed` with the books whenever something was written – read again what is shown. A browser
 /// passes its token as the query `token`.
 #[utoipa::path(get, path = "/api/v1/events", responses((status = 200, description = "text/event-stream of dto::Change")))]
 async fn events(State(api): State<Api>) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     let who = crate::server::WHO.try_with(Clone::clone).ok();
-    let changes = BroadcastStream::new(api.changes.subscribe());
+    let changes = stream_of(api.changes.subscribe());
     let stream = futures_util::StreamExt::filter_map(changes, move |change| {
         let (api, who) = (api.clone(), who.clone());
         async move {
-            let change = change.ok()?;
             if let Some(who) = who {
                 // Asked each time: they may have been taken out since.
                 let books = books_id(&change.books).ok()?;
@@ -1195,4 +1212,25 @@ async fn reopen(
         .await?;
     api.changed(&id);
     Ok(Json(written))
+}
+
+#[cfg(test)]
+mod tests {
+    use futures_util::StreamExt;
+
+    /// A reader that fell behind misses what was dropped, reads on, and the stream ends with the channel.
+    #[tokio::test]
+    async fn a_slow_reader_goes_on() {
+        let (sender, receiver) = tokio::sync::broadcast::channel(2);
+        for number in 0..5 {
+            sender.send(number).unwrap();
+        }
+        let mut stream = Box::pin(super::stream_of(receiver));
+        assert_eq!(stream.next().await, Some(3));
+        assert_eq!(stream.next().await, Some(4));
+        sender.send(5).unwrap();
+        assert_eq!(stream.next().await, Some(5));
+        drop(sender);
+        assert_eq!(stream.next().await, None);
+    }
 }

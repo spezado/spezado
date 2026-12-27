@@ -269,9 +269,9 @@ async fn authorise(State(api): State<Api>, headers: HeaderMap, request: Request,
     }
 }
 
-/// The web app, built by `pnpm build` in `web/` and embedded into the binary; a build without it serves the API alone.
+/// The web app, built by `pnpm build` in `web/` and embedded into this crate; a build without it serves the API alone.
 #[derive(rust_embed::Embed)]
-#[folder = "../../web/dist"]
+#[folder = "web"]
 #[allow_missing = true]
 struct WebApp;
 

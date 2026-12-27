@@ -17,8 +17,8 @@ use spezado_core::{format_amount_in, format_date_in};
 
 use crate::AppError;
 
-const ROMAN: &[u8] = include_bytes!("../../../brand/fonts/Domitian-Roman.otf");
-const BOLD: &[u8] = include_bytes!("../../../brand/fonts/Domitian-Bold.otf");
+const ROMAN: &[u8] = include_bytes!("../fonts/Domitian-Roman.otf");
+const BOLD: &[u8] = include_bytes!("../fonts/Domitian-Bold.otf");
 
 /// A4 in points, and the margins: 20 mm left (DIN 5008), 18 mm right.
 const WIDTH: f32 = 595.28;

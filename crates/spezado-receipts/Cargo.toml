@@ -7,7 +7,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["accounting", "receipts", "archive", "ocr"]
+categories = ["finance"]
 
 [lints]
 workspace = true
@@ -15,5 +18,5 @@ workspace = true
 [dependencies]
 aktujo-rules.workspace = true
 aktujo-service.workspace = true
-serde_json = "=1.0.157"
-thiserror = "=2.0.21"
+serde_json = "1.0.157"
+thiserror = "2.0.21"

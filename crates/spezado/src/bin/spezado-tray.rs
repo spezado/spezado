@@ -14,26 +14,29 @@ mod tray;
 
 use std::path::PathBuf;
 
-use anyhow::{Context, Result};
-use clap::Parser;
+use kernoid_runtime::{
+    cli,
+    error::{Context, Result},
+    format_err,
+};
 use spezado_service::Workspace;
 
-/// The server on this device with an icon in the system tray or the menu bar.
-#[derive(Parser)]
-#[command(name = "spezado-tray", version)]
-struct Cli {
-    /// The workspace directory; default: SPEZADO_DIR, else spezado in the data directory of the system.
-    #[arg(long, global = true)]
-    dir: Option<PathBuf>,
-    /// The port on this device.
-    #[arg(long, default_value_t = 8048)]
-    port: u16,
+kernoid_runtime::commands! {
+    /// The server on this device with an icon in the system tray or the menu bar.
+    struct Cli {
+        /// The workspace directory; default: SPEZADO_DIR, else spezado in the data directory of the system.
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        /// The port on this device.
+        #[arg(long, default = "8048")]
+        port: u16,
+    }
 }
 
 fn main() {
-    let cli = Cli::parse();
+    let cli: Cli = cli::parse("spezado-tray", env!("CARGO_PKG_VERSION"));
     let directory = start::directory(cli.dir.clone());
-    if let Err(error) = directory.as_ref().map_err(|e| anyhow::anyhow!("{e:#}")).and_then(|d| run(&cli, d.clone())) {
+    if let Err(error) = directory.as_ref().map_err(|e| format_err!("{e:#}")).and_then(|d| run(&cli, d.clone())) {
         let log = directory.map(|d| d.join("spezado-tray.log"));
         let written = log
             .as_ref()

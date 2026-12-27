@@ -1,9 +1,9 @@
 .DS_Store
 /target
 
-# The web app: its packages and its build, which the binary embeds and CI builds.
+# The web app: its packages and its build, which spezado-api embeds and CI builds.
 /web/node_modules
-/web/dist
+/crates/spezado-api/web
 
 # The documentation: what docs/prepare.sh brings in, and Jekyll's build.
 /docs/changelog.md
