@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Format, lints and tests on Linux and macOS; the menu bar on macOS and Windows; dependencies (cargo deny). The licence
-# check (REUSE) and a sign-off (DCO) on every commit of a pull request come from falkoss/starterpack, pinned by commit.
+# check (REUSE) and a sign-off (DCO) on every commit come from falkoss/starterpack, pinned by commit.
 # Actions are pinned by commit, with the version as a comment. The protocol library comes from its public
 # repository, as Cargo.toml names it.
 name: CI
@@ -19,17 +19,31 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  # Which Mac the macOS jobs take: the organisation's own if it is online, else GitHub's.
+  mac:
+    uses: falkoss/starterpack/.github/workflows/macos-runner.yml@ecd773ca4e2203c50e1a99ce29de24acbc12ec79
+    secrets:
+      RUNNERS_TOKEN: ${{ secrets.RUNNERS_TOKEN }}
+
   rust:
+    needs: mac
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+        os: [linux, macos]
+    runs-on: ${{ matrix.os == 'macos' && fromJSON(needs.mac.outputs.runner) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The web app first: the binary embeds its build.
+      - uses: falkoss/starterpack/.github/actions/rustup@ecd773ca4e2203c50e1a99ce29de24acbc12ec79 # where a Mac of our own has none
+      # The web app first: spezado-api embeds its build.
+      # pnpm/action-setup needs npm, which only GitHub's runners bring.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: runner.environment == 'self-hosted'
+        with:
+          node-version: 26
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
+          dest: ${{ runner.temp }}/setup-pnpm # not ~/setup-pnpm, which all runners of one Mac share
           package_json_file: web/package.json
           version: 12
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -47,26 +61,37 @@ jobs:
           pnpm build
       - name: Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install
+      # Not on a Mac of our own: it clears ~/.cargo afterwards, which all runners there share and build from.
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        if: runner.environment == 'github-hosted'
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets
       # Keys of synchronised books stay in the workspace: a runner has no key store of a person to write to.
       - run: cargo test --locked
+      # What crates.io will get: every crate packs, with the web app (hence --allow-dirty: its build is not committed).
+      - name: Crates pack
+        if: matrix.os == 'linux'
+        run: cargo package --locked --no-verify --workspace --allow-dirty
         env:
           SPEZADO_KEYCHAIN: "0"
 
   # The menu bar and the system tray (`spezado tray`), built where the release has them.
   tray:
+    needs: mac
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.runner }}
+        os: [macos, windows]
+    runs-on: ${{ matrix.os == 'macos' && fromJSON(needs.mac.outputs.runner) || 'windows-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: falkoss/starterpack/.github/actions/rustup@ecd773ca4e2203c50e1a99ce29de24acbc12ec79
+        if: runner.os == 'macOS'
       - name: Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install
+      # Not on a Mac of our own: it clears ~/.cargo afterwards, which all runners there share and build from.
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        if: runner.environment == 'github-hosted'
       - run: cargo clippy --locked -p spezado --all-targets --features tray
 
   dependencies:
@@ -78,6 +103,6 @@ jobs:
           command: check
 
   licences:
-    uses: falkoss/starterpack/.github/workflows/reuse.yml@4c37856fa8c0e9a415d1bf207a1d6ccefb1157b6
+    uses: falkoss/starterpack/.github/workflows/reuse.yml@ecd773ca4e2203c50e1a99ce29de24acbc12ec79
   sign-off:
-    uses: falkoss/starterpack/.github/workflows/dco.yml@4c37856fa8c0e9a415d1bf207a1d6ccefb1157b6
+    uses: falkoss/starterpack/.github/workflows/dco.yml@ecd773ca4e2203c50e1a99ce29de24acbc12ec79

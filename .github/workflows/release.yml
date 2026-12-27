@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# A release for a tag v*: the binary with the web app embedded, built per platform, packed with the licences, and
-# published as a GitHub release with checksums and the notes of CHANGELOG.md; for servers, the Linux binaries as a
-# container image on ghcr.io (deploy/Dockerfile). Only the GitHub CLI and Docker of the runners are used beyond the
-# actions of the CI, pinned by commit.
+# A release, from a tag `vX.Y.Z` on a commit of main. The checks do not run again: the commit passed main's run of
+# ci.yml. `candidate` waits for that run and checks versions and changelog (scripts/release-check.sh), `programs` builds
+# the binaries with the web app in them. Then `approve` waits for a maintainer, once for everything that follows – the
+# environment `release`, the only one with reviewers. After it `crates` publishes on crates.io, `image` makes the
+# container image from the Linux binaries, and last `announce` makes the release on GitHub from the changelog, with the
+# binaries. The environment `crates-io` is what crates.io's trusted publishing names, together with this file; it admits
+# only tags `v*` and asks nobody. Only this workflow may publish: ci.yml has no `id-token`. Actions are pinned by commit,
+# with the version as a comment.
 name: Release
 
 on:
@@ -10,27 +14,71 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  draft:
+  # What the tag would release: a commit of main whose run of ci.yml passed, with the tag's version everywhere. Waits
+  # for main's run when the commit and the tag were pushed together. Only reads.
+  candidate:
     runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: A draft release with the notes of this version
+        with:
+          fetch-depth: 0
+      - name: The tag is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME is not on main: release a commit of main"; exit 1; }
+      - name: The checkout is this release
+        run: scripts/release-check.sh "${GITHUB_REF_NAME#v}"
+      - name: crates.io knows every crate
+        run: |
+          rustup toolchain install
+          scripts/unpublished-crates.sh
+      # GitHub makes a missing environment by itself, without reviewers: `approve` would then ask nobody.
+      - name: The environment `release` has a reviewer
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
-          version="${TAG#v}"
-          awk -v v="$version" '$0 ~ "^## " v " " {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
-          gh release create "$TAG" --draft --verify-tag --title "spezado $version" --notes-file notes.md
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length') || reviewers=0
+          [ "$reviewers" -gt 0 ] 2>/dev/null \
+            || { echo "::error::the environment release is missing or has no required reviewers (Settings → Environments)"; exit 1; }
+      - name: Main's run of ci.yml passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 90); do
+            # The commit's newest run on main: its conclusion, else its status; nothing if there is none (yet).
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main" \
+              --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")][0] | .conclusion // .status // ""') || state=
+            case "$state" in
+              success) echo "main's run of $GITHUB_SHA passed"; exit 0 ;;
+              failure|cancelled|timed_out|startup_failure|action_required|stale|skipped|neutral)
+                echo "::error::main's run of $GITHUB_SHA ended with $state: release a commit that passed"; exit 1 ;;
+            esac
+            echo "waiting for main's run of $GITHUB_SHA (${state:-none yet})"
+            sleep 60
+          done
+          echo "::error::no finished run of ci.yml for $GITHUB_SHA: push the commit to main and let its run pass first"; exit 1
 
-  build:
-    needs: draft
+  # Which Mac builds the binary for macOS: the organisation's own if it is online, else GitHub's.
+  mac:
+    uses: falkoss/starterpack/.github/workflows/macos-runner.yml@ecd773ca4e2203c50e1a99ce29de24acbc12ec79
+    secrets:
+      RUNNERS_TOKEN: ${{ secrets.RUNNERS_TOKEN }}
+
+  # The binaries with the web app embedded, per platform, packed with the licences and with a checksum. Before the
+  # approval: what does not build stops the release while nothing is public yet.
+  programs:
+    needs: [candidate, mac]
     strategy:
       fail-fast: false
       matrix:
@@ -40,24 +88,29 @@ jobs:
           - target: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm
           - target: aarch64-apple-darwin
-            runner: macos-latest
           - target: x86_64-pc-windows-msvc
             runner: windows-latest
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner || fromJSON(needs.mac.outputs.runner) }}
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: falkoss/starterpack/.github/actions/rustup@ecd773ca4e2203c50e1a99ce29de24acbc12ec79
+        if: runner.os == 'macOS'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: runner.environment == 'self-hosted' # pnpm/action-setup needs npm, which only GitHub's runners bring
+        with:
+          node-version: 26
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
+          dest: ${{ runner.temp }}/setup-pnpm
           package_json_file: web/package.json
           version: 12
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
       - name: Web app
         working-directory: web
         run: |
@@ -67,73 +120,154 @@ jobs:
         run: rustup toolchain install && rustup target add ${{ matrix.target }}
       - name: Binary
         # With the menu bar or the system tray on macOS and Windows; on Linux it would need GTK even on servers.
-        run: |
-          features=$([[ "${{ matrix.target }}" == *linux* ]] && echo "" || echo "--features tray")
-          cargo build --release --locked -p spezado --target ${{ matrix.target }} $features
-      - name: Pack and upload, with a checksum
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
           TARGET: ${{ matrix.target }}
         run: |
-          name="spezado-${TAG#v}-$TARGET"
-          mkdir "$name"
+          features=()
+          case "$TARGET" in *linux*) ;; *) features=(--features tray) ;; esac
+          cargo build --release --locked -p spezado --target "$TARGET" ${features[@]+"${features[@]}"}
+      - name: Pack, with a checksum
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          name="spezado-${GITHUB_REF_NAME#v}-$TARGET"
+          mkdir "$name" out
           cp -R LICENSE LICENSES README.md CHANGELOG.md "$name/"
           if [[ "$TARGET" == *windows* ]]; then
             cp "target/$TARGET/release/spezado.exe" "target/$TARGET/release/spezado-tray.exe" "$name/"
-            7z a -tzip "$name.zip" "$name" > /dev/null
+            7z a -tzip "out/$name.zip" "$name" > /dev/null
             archive="$name.zip"
           else
             cp "target/$TARGET/release/spezado" "$name/"
-            tar -czf "$name.tar.gz" "$name"
+            tar -czf "out/$name.tar.gz" "$name"
             archive="$name.tar.gz"
           fi
+          cd out
           if command -v sha256sum > /dev/null; then sha256sum "$archive" > "$archive.sha256"; else shasum -a 256 "$archive" > "$archive.sha256"; fi
-          gh release upload "$TAG" "$archive" "$archive.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: programs-${{ matrix.target }}
+          path: out/*
+          retention-days: 7
+          if-no-files-found: error
 
-  image:
-    needs: build
+  # The one approval of a release, before anything carries its version in public.
+  approve:
+    needs: [candidate, programs]
     runs-on: ubuntu-latest
-    # Write: the release is still a draft, which only those who may write can see.
+    environment: release
+    permissions: {}
+    steps:
+      - run: echo "$GITHUB_REF_NAME may be published"
+
+  # Every crate that is not `publish = false` and whose version is not on crates.io yet – so the job can run again –, by
+  # trusted publishing: a short-lived token for this workflow and the environment `crates-io`, no stored secret. A new
+  # crate needs its placeholder 0.0.0 first (falkoss/starterpack, docs/setup.md, "A new crate").
+  crates:
+    needs: approve
+    runs-on: ubuntu-latest
+    environment: crates-io
     permissions:
-      contents: write
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rust toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Crates to publish
+        id: crates
+        run: scripts/unpublished-crates.sh >> "$GITHUB_OUTPUT"
+      # spezado-api carries the web app, so it is built first.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.crates.outputs.names != ''
+        with:
+          package_json_file: web/package.json
+          version: 12
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.crates.outputs.names != ''
+        with:
+          node-version: 26
+      - name: Web app
+        if: steps.crates.outputs.names != ''
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        if: steps.crates.outputs.names != ''
+        id: auth
+      - name: Publish
+        if: steps.crates.outputs.names != ''
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          NAMES: ${{ steps.crates.outputs.names }}
+        run: |
+          # The web app in the crate is built, not committed: cargo counts it as a change, hence --allow-dirty – once
+          # nothing tracked has changed. Cargo publishes the crates in the order they depend on each other; the
+          # script waits when crates.io's index is slow to show one.
+          git diff --quiet HEAD || { echo "::error::tracked files changed during the build"; exit 1; }
+          # shellcheck disable=SC2086 # crate names, one word each
+          scripts/publish-crates.sh --allow-dirty $NAMES
+
+  # The image for servers, from the Linux binaries of `programs` (deploy/Dockerfile): it only copies files, so that both
+  # architectures build without emulation.
+  image:
+    needs: [programs, approve]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: programs-*-linux-gnu
+          merge-multiple: true
+          path: programs
       - name: The Linux binaries of this release, checked against their checksums
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
-          version="${TAG#v}"
+          version="${GITHUB_REF_NAME#v}"
           for pair in amd64:x86_64-unknown-linux-gnu arm64:aarch64-unknown-linux-gnu; do
-            arch="${pair%%:*}"; name="spezado-$version-${pair#*:}"
-            gh release download "$TAG" --pattern "$name.tar.gz" --pattern "$name.tar.gz.sha256"
-            sha256sum -c "$name.tar.gz.sha256"
-            tar -xzf "$name.tar.gz"
-            cp "$name/spezado" "deploy/spezado-$arch"
+            name="spezado-$version-${pair#*:}"
+            (cd programs && sha256sum -c "$name.tar.gz.sha256" && tar -xzf "$name.tar.gz")
+            cp "programs/$name/spezado" "deploy/spezado-${pair%%:*}"
           done
           cp -R LICENSE LICENSES README.md deploy/
           mkdir deploy/data
       - name: Build for amd64 and arm64 and push to ghcr.io
         env:
-          TAG: ${{ github.ref_name }}
           ACTOR: ${{ github.actor }}
           TOKEN: ${{ github.token }}
         run: |
-          version="${TAG#v}"
+          version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          # It starts, before it is pushed.
+          docker build deploy --build-arg VERSION="$version" --tag spezado:local
+          docker run --rm spezado:local --version | grep -qx "spezado $version"
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build deploy --platform linux/amd64,linux/arm64 --build-arg VERSION="$version" \
             --tag "$image:$version" --tag "$image:latest" --push
 
-  publish:
-    needs: [build, image]
+  # The release on GitHub, last: the changelog's section of the version and the binaries. A pre-release before 1.0.
+  announce:
+    needs: [crates, image]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Publish the draft
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: programs-*
+          merge-multiple: true
+          path: programs
+      - name: The changelog's section as a release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "$GITHUB_REF_NAME is there already"; exit 0; fi
+          scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+          case "$GITHUB_REF_NAME" in v0.*|*-*) set -- --prerelease ;; *) set -- ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "spezado ${GITHUB_REF_NAME#v}" \
+            --notes-file "$RUNNER_TEMP/notes.md" "$@" programs/*
