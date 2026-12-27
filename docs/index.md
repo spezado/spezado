@@ -12,24 +12,28 @@ books of as many organisations as you like, runs on your own device – in the t
 line – and keeps working offline. It is free software (AGPL-3.0-or-later), with every feature included and no
 telemetry.
 
-This is the documentation of **version 0.3, a preview**: a freelancer's year in the terminal and in the web app, in
-German and English. It is not yet for a real tax return – the German mappings (advance VAT return, Anlage EÜR,
+spezado is **a preview**: a year of a freelancer or a small company in the terminal and in the web app, in German and
+English. It is not yet for a real tax return – the German mappings (VAT returns, Anlage EÜR, payroll, taxes on profit,
 SKR 03/04) are drafts until tax advisers have reviewed them.
 
-## What 0.3 does
+## What spezado does
 
-- **Books** for a person: cash basis or double entry, standard VAT or small business, SKR 03 or SKR 04, opening
+- **Books** for a person or a company: cash basis or double entry, standard VAT or small business, SKR 03 or SKR 04, opening
   balances; the state whose public holidays move deadlines and the permanent extension of VAT returns.
 - **Bookings** from a gross amount and a tax code or in lines; reversals instead of changes; journal, balances and
   ledgers.
 - **Bank statements** from camt.053 – and the intraday reports and notifications camt.052 and camt.054 –, MT940 and
   CSV files, matched to bookings, invoices and earlier payments.
-- **Documents and e-invoices**: XRechnung and ZUGFeRD read into booking proposals, other files filed; every original
-  kept by its hash.
+- **Documents and e-invoices**: XRechnung and ZUGFeRD read into booking proposals, photos and PDFs of
+  receipts read by their text; every original kept by its hash, and found by its words.
+- **Contacts** – customers and suppliers – and **fixed assets** with their depreciation ([Contacts](contacts.md),
+  [Assets](assets.md)).
 - **Invoices** written as XRechnung or ZUGFeRD – with VAT, exempt, under reverse charge, to other EU countries, as
   exports or as a small business.
 - **Reports**: the advance VAT returns with their deadlines, the Anlage EÜR, the HGB statements; closing periods and
   the GoBD data transfer.
+- **Payroll** and the taxes on profit, computed from the books ([Payroll](payroll.md)); filings prepared for the
+  authority ([Filings](filings.md)).
 - A **review list** in words: whatever breaks a rule of accounting is shown, never fixed silently.
 - **Synchronisation** between a person's own devices through a relay, end-to-end encrypted, with a recovery code –
   shared with other people who read or book, keys in the key store of the system ([Synchronisation](sync.md)). Or on one

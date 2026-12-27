@@ -2,60 +2,80 @@
 
 ## [Unreleased]
 
+Payroll, taxes, receipts read by their text, fixed assets and contacts, and a server for several people – with the
+workspace encrypted on the device. Still a preview: the German mappings are drafts until tax advisers have reviewed them.
+**Books synchronised before are shared anew after the update**, see below.
+
+### Before updating
+
 - **spezado stands on [kernoid](https://kernoid.dev)** for everything that is not accounting: encrypted spaces, their
   relay and storage. The workspace is encrypted on the device – the database with SQLCipher, each original with a key
   of its own, the key in the key store of the system. A workspace of 0.3 is taken over when it is first opened, every
   event with its hash; the device writes on under a new name, the old files stay in `before-0.4`, unencrypted, to be
   removed by hand ([Synchronisation](docs/sync.md)).
 - **Synchronisation through `kernoid-relay`** instead of `spezado relay`, which is gone: books synchronised before are
-  shared anew. `spezado sync start --key` for relays that ask for one; it shows the space of the books, which
-  `spezado sync recover` takes instead of `--books` (API: `space` in the answer of `/sync/start` and in
-  `/sync/recover`, `key`, `rejected`). What fails for one set of books no longer keeps the others from synchronising.
-  The relay reads the names devices join with. It ends access with `--until` itself, after the day, whether or not a device
-  that manages the books is running.
-- **Receipts are read**, on [aktujo](https://aktujo.dev): a photo or a PDF without an e-invoice is read by its text, by OCR
-  on the device if need be, and becomes a booking proposal – issuer, date, total, divided by the rates of VAT it shows,
-  on the account of the last booking with the same issuer –, to be checked; the account can be changed. Documents are
-  found by the words in them (`/` in the terminal, a search field in the web app, `search` in the API) and show how long
-  they must be kept at least (§ 147 AO); in the archive they are locked. API: `reading` in a document read, `account` on
-  recording it, `keep_until`.
-- **A server for several people**: `spezado serve --server server.toml`. They sign in at an OpenID provider – a kernoid or
-  any other –, see the books somebody let them into, to read, write or manage them, and the journal names who recorded
-  what ([A server for several people](docs/server.md)). `spezado people` on the command line; API: `/session`,
-  `/books/{books}/people`, `rights` of books, `by` in the journal.
-- Dependencies at least two weeks old.
-- The web app shows several sets of books: a choice at the top, and new ones beside those there are.
-- Serving, TLS, tokens, QR codes and ZIP files are kernoid's, too: `serve --listen` speaks HTTP/2, bounds what one address
-  may ask, and a new certificate holds for 20 years; paired devices and certificates made before stay valid.
-- **The command line is read by kernoid's `kernoid-runtime`** instead of clap: the same commands, options, answers and
-  exit codes; only the help looks a little different. `spezado employment`, `spezado filing` and `spezado sync` may say
-  what they do without more: `employment list`, `filing list`, `sync all`.
-- **`spezado tray` on Linux, too**: the icon speaks to the desktop over D-Bus and needs no GTK, so the programs of a
-  release have it there as well, and `spezado autostart on` starts it at login. Where the desktop shows no icons, spezado
-  says so and serves without one.
-- The browser keeps the web app and asks only whether it changed.
-- **On crates.io:** from this release on, spezado is published there with all its crates: `cargo install --locked
-  spezado` builds the program with the web app.
-- The description of the API, `api/openapi.json`, names its licence: MIT.
-- The container image runs `spezado serve`; `deploy/compose.yaml` starts kernoid's relay.
-- For those who work on spezado: the crates are named and cut as in every falkOSS project. `spezado-app` is now
-  `spezado-service`, `spezado-law-de` the module `de` of `spezado-law`. Closed periods name the German module
-  `spezado-law-de` as before. `spezado-test-relay` is gone: the tests take their relay from `kernoid-relay`, feature
-  `testing`.
-- Less from outside: the icon, the embedded web app, the folders of the system and the web app's typed client are
-  kernoid's now (`kernoid-desktop`, `kernoid-embed`, `kernoid-runtime`, `@kernoid/sdk/openapi`).
-- On kernoid 0.12, aktujo 0.8 and librotenado 0.26: `kernoid-core` and `kernoid-runtime` in place of `kernoid-base` and
-  `kernoid-config`, `aktujo-service` in place of `aktujo-sdk`.
+  shared anew. `spezado sync start --key` for relays that ask for one; it shows the space of the books, which `spezado
+  sync recover` takes instead of `--books` (API: `space` in the answer of `/sync/start` and in `/sync/recover`, `key`,
+  `rejected`). What fails for one set of books no longer keeps the others from synchronising. The relay reads the
+  names devices join with.
+
+### Receipts, documents and contacts
+
+- **Receipts are read**, on [aktujo](https://aktujo.dev): a photo or a PDF without an e-invoice is read by its text,
+  by OCR on the device if need be, and becomes a booking proposal – issuer, date, total, divided by the rates of VAT
+  it shows, on the account of the last booking with the same issuer –, to be checked; the account can be changed.
+  Documents are found by the words in them (`/` in the terminal, a search field in the web app, `search` in the API)
+  and show how long they must be kept at least (§ 147 AO); in the archive they are locked. API: `reading` in a
+  document read, `account` on recording it, `keep_until`.
+- **Contacts – customers and suppliers** after librotenado 0008 (0.13): with a number (customers from 10001, suppliers
+  from 70001), address, e-mail and phone, VAT identification and tax number, bank account and contact persons; in the
+  terminal (tab 9), the web app (*Contacts*) and the API. The customers of the invoice form are the contacts that are
+  customers. **Reading an e-invoice offers its seller or buyer** among the contacts – by VAT identification number,
+  tax number, IBAN or name, the most certain first – or keeps it as a new contact; the document names the contact
+  chosen. The review list names a number given to two contacts.
+- **A contact for a document recorded already:** in the web app's list of documents, and the API; a correction of the
+  document after librotenado 0005, its original unchanged. Invoices written name their customer as a contact.
+- **Payments for third parties** of an XRechnung booked on transit items (SKR 03 1590, SKR 04 1370).
+
+### Payroll
 
 - **Payroll and taxes in the web app and the terminal:** the pages *Payroll* (employees, payslips computed and booked,
   corrections, Beitragsnachweis, Lohnsteuerbescheinigung) and *Taxes* (what the books do not hold of the taxes on
-  profit and income tax; the capital accounts of partners, opened for the E-Bilanz), the terminal's tab `0`
-  *Payroll*. API: `GET /payslips`, `/partners`, `/partners/{partner}/capital-accounts`.
-- **What is due:** wage tax returns by the wage tax of the year before, the Beitragsnachweis by the banking days, the
-  certificates by the end of February, the annual returns by 31 July – `/obligations`, `spezado obligations`, the
-  overview of the web app and the reports tab of the terminal.
-- Income tax and the Anlage G/S from 2025 (librotenado 0.24).
+  profit and income tax; the capital accounts of partners, opened for the E-Bilanz), the terminal's tab `0` *Payroll*.
+  API: `GET /payslips`, `/partners`, `/partners/{partner}/capital-accounts`.
+- **Payroll** after librotenado 0013: employments (`spezado employment add --name … --start … --class 1 --insurer …
+  --groups 1111 --person-group 101 --additional-rate 2.9`, `/employments` in the API) and a payslip per month
+  (`spezado payslip --employment … --month 2026-01 --wage 4000.00 [--one-off …] [--record]`, `/payslips`): the wage
+  tax by the BMF's Programmablaufplan 2026, the solidarity surcharge and church tax by the state of the employer, the
+  social insurance with its ceilings, the transition range and minor employment, the levies. Recording books it on
+  Gehälter or Aushilfslöhne, gesetzliche soziale Aufwendungen and the liabilities; a payslip whose figures are not
+  those of the rules is refused. The report `de-lsta` (Lohnsteuer-Anmeldung, filed as `wage_tax_return`) for an
+  employer, and the Beitragsnachweis per insurer (`spezado contributions --insurer … --from … --to …`,
+  `/contributions`).
+- **Payroll completed** after librotenado 0.21: corrections of a recorded payslip (`spezado payslip --corrects …
+  --wage … --record`, `corrects` in `/payslips`) booked as the difference; the Lohnsteuerbescheinigung (`spezado
+  wage-tax-certificate --employment … --year 2026`, `/employments/{id}/certificate`); short-term employment
+  (`--short-term --person-group 110 --groups 0000`) and minor employment in a private household (`--household`); the
+  Märzklausel, the church taxes of all communities in `de-lsta`. Beitragsnachweis and DEÜV notifications are computed
+  but not transmitted: that needs a program approved by the GKV-Spitzenverband (§ 95b SGB IV) – enter them in the
+  SV-Meldeportal.
 
+### Taxes and filings
+
+- **Income tax** after librotenado 0012: the report `de-est` over a calendar year for a person running a business –
+  the profit of the books, other income, deductions and losses, the tariff of 2026, the reduction for trade tax (§ 35
+  EStG), the solidarity surcharge, church tax and the advance payments. What the person states beside the books:
+  `spezado income-tax --year 2026 --other-income … --deductions … --losses … --joint true --church 9`, and
+  `/income-tax` in the API; kept on this device, not in the books' events.
+- Income tax and the Anlage G/S from 2025 (librotenado 0.24).
+- **Corporation tax and trade tax** after librotenado 0012: the reports `de-kst` (Körperschaftsteuer and solidarity
+  surcharge, for GmbH, UG, AG, KGaA, SE, cooperatives, associations) and `de-gewst` (Gewerbesteuer, with the additions
+  of § 8 and reductions of § 9 GewStG, the allowance and the base amount) over a financial year, from the tax balance
+  sheet. The multiplier of the municipality: `spezado set-up --trade-tax-multiplier`, `spezado trade-tax 410 --from
+  2026-01-01`, and `/trade-tax` in the API; without one, no trade tax – a freelancer.
+- **Taxes on profit:** what the books do not hold – losses carried forward, trade losses, a reduction for land beside
+  the land tax booked, turnover and wages, the share held – `spezado profit-tax --year …`, `/profit-tax`; the reports
+  `de-anlage-g` and `de-anlage-s` with the lines of the income tax forms (Kennzahlen of 2025).
 - **The gaps of German law closed** after librotenado 0.22: the interest barrier, hidden profit distributions and
   contributions, tax groups (`spezado profit-tax --hidden-distributions … --group member|parent …
   --interest-carryforward … --interest-exception true`); children with the test against the child benefit, single
@@ -64,102 +84,93 @@
   payslip, `--pension-start-year/-monthly` on the employment) with the pensioner's health and care contributions;
   trainees with low pay (person group 121); the Aktivrente (`--active-pension`); the report `de-ebilanz-kke`, the
   capital accounts of the partners of a partnership by the accounts opened with `partner`, `liability`, `capital`.
-
-- **Payroll completed** after librotenado 0.21: corrections of a recorded payslip (`spezado payslip --corrects …
-  --wage … --record`, `corrects` in `/payslips`) booked as the difference; the Lohnsteuerbescheinigung
-  (`spezado wage-tax-certificate --employment … --year 2026`, `/employments/{id}/certificate`); short-term
-  employment (`--short-term --person-group 110 --groups 0000`) and minor employment in a private household
-  (`--household`); the Märzklausel, the church taxes of all communities in `de-lsta`. Beitragsnachweis and DEÜV
-  notifications are computed but not transmitted: that needs a program approved by the GKV-Spitzenverband
-  (§ 95b SGB IV) – enter them in the SV-Meldeportal.
-- **Taxes on profit:** what the books do not hold – losses carried forward, trade losses, a reduction for land beside
-  the land tax booked, turnover and wages, the share held – `spezado profit-tax --year …`, `/profit-tax`; the
-  reports `de-anlage-g` and `de-anlage-s` with the lines of the income tax forms (Kennzahlen of 2025).
-
-- **Payroll** after librotenado 0013: employments (`spezado employment add --name … --start … --class 1 --insurer
-  … --groups 1111 --person-group 101 --additional-rate 2.9`, `/employments` in the API) and a payslip per month
-  (`spezado payslip --employment … --month 2026-01 --wage 4000.00 [--one-off …] [--record]`, `/payslips`): the wage
-  tax by the BMF's Programmablaufplan 2026, the solidarity surcharge and church tax by the state of the employer, the
-  social insurance with its ceilings, the transition range and minor employment, the levies. Recording books it on
-  Gehälter or Aushilfslöhne, gesetzliche soziale Aufwendungen and the liabilities; a payslip whose figures are not
-  those of the rules is refused. The report `de-lsta` (Lohnsteuer-Anmeldung, filed as `wage_tax_return`) for an
-  employer, and the Beitragsnachweis per insurer (`spezado contributions --insurer … --from … --to …`,
-  `/contributions`).
-
-- **Income tax** after librotenado 0012: the report `de-est` over a calendar year for a person running a business –
-  the profit of the books, other income, deductions and losses, the tariff of 2026, the reduction for trade tax
-  (§ 35 EStG), the solidarity surcharge, church tax and the advance payments. What the person states beside the
-  books: `spezado income-tax --year 2026 --other-income … --deductions … --losses … --joint true --church 9`, and
-  `/income-tax` in the API; kept on this device, not in the books' events.
-
-- **Corporation tax and trade tax** after librotenado 0012: the reports `de-kst` (Körperschaftsteuer and
-  solidarity surcharge, for GmbH, UG, AG, KGaA, SE, cooperatives, associations) and `de-gewst` (Gewerbesteuer, with
-  the additions of § 8 and reductions of § 9 GewStG, the allowance and the base amount) over a financial year, from
-  the tax balance sheet. The multiplier of the municipality: `spezado set-up --trade-tax-multiplier`,
-  `spezado trade-tax 410 --from 2026-01-01`, and `/trade-tax` in the API; without one, no trade tax – a freelancer.
-
-- **`spezado-tray` on Windows:** the server with its icon in the system tray as a program of its own, without a
-  console window; it starts at login (`Start at login`, `spezado autostart on`).
-- **Tax codes of automatic accounts:** choosing an account of SKR 03 or SKR 04 on which DATEV computes VAT (AM, AV)
-  proposes its tax code – `8400` `de-out-19`, `3736` `de-in-19` –, in the terminal, the web app and the API
-  (`tax` of an account).
-- **Cash discounts:** the accounts of cash discounts granted and received (SKR 03 3730 ff., 8730 ff.; SKR 04 5730 ff.,
-  4730 ff.) are there; librotenado had left them out.
-- **Remaining terms** on the balance sheet (§ 268 Abs. 4 and 5 HGB): per position, what is due within a year and
-  after more than a year, in the command line, the web app and the API.
-- **Bookings in one balance sheet only** (`basis` of a booking in lines, API) and the **reconciliation to the tax
-  balance sheet** with the balance sheet.
-- **Access for a time:** `spezado sync invite --until`, and `until` in the API; a device that may manage the books
-  removes members whose time ran out.
-- **A financial year from the middle of a month:** `--year-start-day`.
-- **Payments for third parties** of an XRechnung booked on transit items (SKR 03 1590, SKR 04 1370).
+- **The annual VAT return** (`de-ust`, Umsatzsteuererklärung 2026) as a report and a filing over the calendar year.
+- **The recapitulative statement** (Zusammenfassende Meldung, § 18a UStG) as a report and a filing, `de-zm`: supplies
+  to businesses in other EU member states per customer's VAT identification number, after librotenado 0009. The review
+  list names a booking it cannot place – no VAT identification number of the customer, or several. The reports list
+  its quarters – or months, above 50,000 euros of goods – with something to report and their deadlines.
+- **Filings** after librotenado 0007: the advance VAT return and the Anlage EÜR prepared from the books – again as a
+  correction once one was submitted, outdated when the books change –, submitted through the adapter of their country,
+  also as a test, and asked about; what the authority returns becomes a document. In the terminal, the web app, the
+  API and with `spezado filing` and `spezado adapter`. There is no adapter for ELSTER yet (**OPEN**).
+- **What is due:** wage tax returns by the wage tax of the year before, the Beitragsnachweis by the banking days, the
+  certificates by the end of February, the annual returns by 31 July – `/obligations`, `spezado obligations`, the
+  overview of the web app and the reports tab of the terminal.
 - Public holidays checked against the law of every state; Berlin's 17 June 2028 added.
-- librotenado 0.16.0.
 
-- **A contact for a document recorded already:** in the web app's list of documents, and the API; a correction of
-  the document after librotenado 0005, its original unchanged. Invoices written name their customer as a contact.
-- **Shortened balance sheets** for small and micro corporations (§ 266 Abs. 1 HGB): `de-hgb-266-small` and
-  `de-hgb-266-micro`.
-- Bank files in **camt.052 and camt.054** are read like camt.053.
-- The data transfer of the GoBD names the accounts' numbers of SKR 03 or SKR 04.
+### Bookkeeping and reports
+
 - **Fixed assets** after librotenado 0011: register an asset with its cost and how it is depreciated – on a straight
   line by month, at once, in a pool, or not at all –, book the depreciation of a year once, and book an asset out at
   its book value when it leaves; the report **Anlage AVEÜR**. In the terminal (*Accounts*: `a`, `f`), the web app
   (*Assets*) and the API.
-- **The annual VAT return** (`de-ust`, Umsatzsteuererklärung 2026) as a report and a filing over the calendar year.
-- **Business entertainment** booked from a gross amount is split: 70 % on the account of entertainment, 30 % on the
-  one not deductible, the VAT in full (§ 4 Abs. 5 Satz 1 Nr. 2 EStG, § 15 Abs. 1a UStG).
-- **Ten days around the turn of the year:** a regularly recurring payment – the VAT of the last quarter, paid on
-  8 January – can count in the year it belongs to (§ 11 EStG); in the web app and the API.
-- The tax codes for the exempt letting of land (§ 4 Nr. 12 UStG) and for new vehicles supplied to buyers without a VAT
-  identification number, in bookings and – letting – invoices.
-- **Contacts – customers and suppliers** after librotenado 0008 (0.13): with a number (customers from 10001,
-  suppliers from 70001), address, e-mail and phone, VAT identification and tax number, bank account and contact
-  persons; in the terminal (tab 9), the web app (*Contacts*) and the API. The customers of the invoice form are the
-  contacts that are customers. **Reading an e-invoice offers its seller or buyer** among the contacts – by VAT
-  identification number, tax number, IBAN or name, the most certain first – or keeps it as a new contact; the document
-  names the contact chosen. The review list names a number given to two contacts.
-- **The recapitulative statement** (Zusammenfassende Meldung, § 18a UStG) as a report and a filing, `de-zm`: supplies
-  to businesses in other EU member states per customer's VAT identification number, after librotenado 0009. The
-  review list names a booking it cannot place – no VAT identification number of the customer, or several. The
-  reports list its quarters – or months, above 50,000 euros of goods – with something to report and their deadlines.
-- **Filings** after librotenado 0007: the advance VAT return and the Anlage EÜR prepared from the books – again as
-  a correction once one was submitted, outdated when the books change –, submitted through the adapter of their
-  country, also as a test, and asked about; what the authority returns becomes a document. In the terminal, the web
-  app, the API and with `spezado filing` and `spezado adapter`. There is no adapter for ELSTER yet (**OPEN**).
-- **A container image** for servers with every release, `ghcr.io/spezado/spezado` for Linux on amd64 and arm64.
-- The documentation at spezado.dev is built with Jekyll and Just the Docs, as falkOSS projects build theirs; the
-  addresses stay, the old introduction forwards.
-- Data follows librotenado 0.15.0, from crates.io instead of its repository.
-- **Short financial years:** a configuration that changes the start of the financial year ends the current one
-  early (librotenado 0008); the review list names a change on a day that does not begin the new year.
-- The review list names a reopening of something that is not a closing, and a closing reopened twice (librotenado
-  0002).
 - **Reopening a period:** the latest closing is reopened with a reason – in the terminal (`u`), the web app, the API
   and with `spezado reopen`; nothing is deleted, the reopening is an event of its own.
 - **The balance sheet shows the result on equity:** the result of the financial year so far as the result for the
-  year, earlier years as retained earnings – without a closing booking (librotenado 0004). It balances now, also
-  as a filing.
+  year, earlier years as retained earnings – without a closing booking (librotenado 0004). It balances now, also as a
+  filing.
+- **Shortened balance sheets** for small and micro corporations (§ 266 Abs. 1 HGB): `de-hgb-266-small` and
+  `de-hgb-266-micro`.
+- **Remaining terms** on the balance sheet (§ 268 Abs. 4 and 5 HGB): per position, what is due within a year and after
+  more than a year, in the command line, the web app and the API.
+- **Bookings in one balance sheet only** (`basis` of a booking in lines, API) and the **reconciliation to the tax
+  balance sheet** with the balance sheet.
+- **A financial year from the middle of a month:** `--year-start-day`.
+- **Short financial years:** a configuration that changes the start of the financial year ends the current one early
+  (librotenado 0008); the review list names a change on a day that does not begin the new year.
+- **Tax codes of automatic accounts:** choosing an account of SKR 03 or SKR 04 on which DATEV computes VAT (AM, AV)
+  proposes its tax code – `8400` `de-out-19`, `3736` `de-in-19` –, in the terminal, the web app and the API (`tax` of
+  an account).
+- **Cash discounts:** the accounts of cash discounts granted and received (SKR 03 3730 ff., 8730 ff.; SKR 04 5730 ff.,
+  4730 ff.) are there; librotenado had left them out.
+- **Business entertainment** booked from a gross amount is split: 70 % on the account of entertainment, 30 % on the
+  one not deductible, the VAT in full (§ 4 Abs. 5 Satz 1 Nr. 2 EStG, § 15 Abs. 1a UStG).
+- **Ten days around the turn of the year:** a regularly recurring payment – the VAT of the last quarter, paid on 8
+  January – can count in the year it belongs to (§ 11 EStG); in the web app and the API.
+- The tax codes for the exempt letting of land (§ 4 Nr. 12 UStG) and for new vehicles supplied to buyers without a VAT
+  identification number, in bookings and – letting – invoices.
+- Bank files in **camt.052 and camt.054** are read like camt.053.
+- The data transfer of the GoBD names the accounts' numbers of SKR 03 or SKR 04.
+- The review list names a reopening of something that is not a closing, and a closing reopened twice (librotenado
+  0002).
+
+### Several people, other devices, the desktop
+
+- **A server for several people**: `spezado serve --server server.toml`. They sign in at an OpenID provider – a
+  kernoid or any other –, see the books somebody let them into, to read, write or manage them, and the journal names
+  who recorded what ([A server for several people](docs/server.md)). `spezado people` on the command line; API:
+  `/session`, `/books/{books}/people`, `rights` of books, `by` in the journal.
+- **Access for a time:** `spezado sync invite --until`, and `until` in the API; the relay ends it after the day,
+  whether or not a device that manages the books is running.
+- The web app shows several sets of books: a choice at the top, and new ones beside those there are.
+- **`spezado-tray` on Windows:** the server with its icon in the system tray as a program of its own, without a
+  console window; it starts at login (`Start at login`, `spezado autostart on`).
+- **`spezado tray` on Linux, too**: the icon speaks to the desktop over D-Bus and needs no GTK, so the programs of a
+  release have it there as well, and `spezado autostart on` starts it at login. Where the desktop shows no icons,
+  spezado says so and serves without one.
+- The browser keeps the web app and asks only whether it changed.
+- Serving, TLS, tokens, QR codes and ZIP files are kernoid's, too: `serve --listen` speaks HTTP/2, bounds what one
+  address may ask, and a new certificate holds for 20 years; paired devices and certificates made before stay valid.
+
+### Installing, and for developers
+
+- **On crates.io:** from this release on, spezado is published there with all its crates: `cargo install --locked
+  spezado` builds the program with the web app.
+- **A container image** for servers with every release, `ghcr.io/spezado/spezado` for Linux on amd64 and arm64: it
+  runs `spezado serve`; `deploy/compose.yaml` starts kernoid's relay.
+- **The command line is read by kernoid's `kernoid-runtime`** instead of clap: the same commands, options, answers and
+  exit codes; only the help looks a little different. `spezado employment`, `spezado filing` and `spezado sync` may
+  say what they do without more: `employment list`, `filing list`, `sync all`.
+- On kernoid 0.12, aktujo 0.8 and librotenado 0.26, all from crates.io.
+- Less from outside: the icon, the embedded web app, the folders of the system and the web app's typed client are
+  kernoid's now (`kernoid-desktop`, `kernoid-embed`, `kernoid-runtime`, `@kernoid/sdk/openapi`).
+- The description of the API, `api/openapi.json`, names its licence: MIT.
+- For those who work on spezado: the crates are named and cut as in every falkOSS project. `spezado-app` is now
+  `spezado-service`, `spezado-law-de` the module `de` of `spezado-law`. Closed periods name the German module
+  `spezado-law-de` as before. `spezado-test-relay` is gone: the tests take their relay from `kernoid-relay`, feature
+  `testing`.
+- The documentation at spezado.dev is built with Jekyll and Just the Docs, as falkOSS projects build theirs; the
+  addresses stay, the old introduction forwards.
 
 ## [0.3.0] – 2026-10-29
 

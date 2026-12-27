@@ -12,9 +12,9 @@ SHA-256 checksum: [releases](https://github.com/spezado/spezado/releases). Unpac
 `spezado` (`spezado.exe`), the licences and the changelog. The web app is built into the program.
 
 ```sh
-shasum -a 256 -c spezado-0.3.0-aarch64-apple-darwin.tar.gz.sha256
-tar -xzf spezado-0.3.0-aarch64-apple-darwin.tar.gz
-./spezado-0.3.0-aarch64-apple-darwin/spezado tui
+shasum -a 256 -c spezado-*-aarch64-apple-darwin.tar.gz.sha256
+tar -xzf spezado-*-aarch64-apple-darwin.tar.gz
+./spezado-*-aarch64-apple-darwin/spezado tui
 ```
 
 The binaries are not signed: macOS and Windows may ask before the first start.
@@ -35,7 +35,8 @@ cargo run --release -- serve             # or the web app: open the address it s
 
 ## The workspace
 
-A workspace is where this device keeps its books: a SQLite database and the originals of your documents. It lives in
+A workspace is where this device keeps its books: an encrypted SQLite database and the
+originals of your documents, encrypted too, with the key in the key store of the system. It lives in
 spezado's folder in your data directory, or wherever `--dir` or the environment variable `SPEZADO_DIR` say. One
 workspace holds as many sets of books as you like; `--books` picks one where there are several.
 

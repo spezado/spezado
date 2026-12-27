@@ -128,7 +128,9 @@ One core, three roles, one protocol:
 | M4 Apps | Flutter desktop and mobile apps in spezado/apps | desktop app 0.1 released; `spezado tray` in 0.3.0 |
 | M5 Sync | devices, relay, end-to-end encryption (librotenado 0006), sharing with rights, TLS to other devices | done, released as 0.2.0 |
 | Filings | filings prepared from the reports, submitted through an adapter after librotenado 0007, receipts as documents | done; the adapter for ELSTER waits for ERiC (**OPEN**) |
-| then | the adapter for ELSTER (ERiC), E-Bilanz (XBRL), payroll | |
+| Payroll and taxes | payslips and their returns, income tax, corporation tax and trade tax (librotenado 0012, 0013) | done; the Beitragsnachweis and DEÜV notifications are computed, not transmitted |
+| Receipts, server | receipts read on aktujo, a server for several people | done |
+| then | the adapter for ELSTER (ERiC), E-Bilanz (XBRL) | |
 
 ## 9. State
 

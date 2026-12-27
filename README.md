@@ -14,12 +14,14 @@ spezado keeps the books of as many organisations as you like – each person has
 organisation they have access to. It runs on its own as an app, in the terminal or behind a server for larger
 installations, and keeps working offline: data is local first and synchronised end-to-end encrypted.
 
-> **Status:** version 0.3.0, a preview – a freelancer's year in the terminal, in the web app and in the
-> [desktop app](https://github.com/spezado/apps), in German and English: bank statements, documents and e-invoices, invoices written as XRechnung or ZUGFeRD, the advance VAT returns
-> and the Anlage EÜR; synchronised between devices and shared with others, end-to-end encrypted; in the menu bar with
-> `spezado tray`. Not yet for a real tax return – the German mappings are drafts until tax advisers have reviewed them.
-> The documentation is at [spezado.dev](https://spezado.dev), the design in [docs/spec.md](docs/spec.md); data
-> follows the open protocol [librotenado](https://github.com/librotenado/librotenado).
+> **Status:** a preview ([what changed](CHANGELOG.md)) – a year of a freelancer or a small company in the terminal,
+> in the web app and in the [desktop app](https://github.com/spezado/apps), in German and English: bank statements,
+> receipts read by their text, e-invoices, invoices written as XRechnung or ZUGFeRD, fixed assets, payroll, the VAT
+> returns, the Anlage EÜR and the balance sheet; synchronised between devices and shared with others, end-to-end
+> encrypted, or on a server for several people; in the menu bar with `spezado tray`. Not yet for a real tax return –
+> the German mappings are drafts until tax advisers have reviewed them. The documentation is at
+> [spezado.dev](https://spezado.dev), the design in [docs/spec.md](docs/spec.md); data follows the open protocol
+> [librotenado](https://github.com/librotenado/librotenado).
 
 ## Trying it out
 
@@ -51,12 +53,10 @@ The workspace lives in spezado's folder in your data directory, or wherever `--d
 
 ## Planned
 
-- **Bookkeeping** with multiple currencies from day one, bank connection, automatic recognition of receipts and
-  e-invoices, writing e-invoices, payroll.
-- **Law as modules** – starting with Germany, then Austria and Switzerland and further European countries; filings to
+- **Bank connection** by FinTS.
+- **Law as modules** – Germany is there, then Austria and Switzerland and further European countries; filings to
   tax authorities through adapters (ELSTER first).
-- **One core, many front ends** – a Rust core with a command line and a terminal interface, an open API with a web
-  app, desktop and mobile apps ([spezado/apps](https://github.com/spezado/apps)); relays and a server for teams.
+- **Mobile apps** beside the desktop app ([spezado/apps](https://github.com/spezado/apps)).
 
 ## The name
 
