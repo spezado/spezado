@@ -158,7 +158,10 @@ jobs:
             archive="$name.zip"
           else
             cp "${CARGO_TARGET_DIR:-target}/$TARGET/release/spezado" "$name/"
-            tar -czf "out/$name.tar.gz" "$name"
+            # An archive names the owner of its files, and on a Mac of our own that is a person.
+            owner=(--owner=0 --group=0 --numeric-owner)
+            if [[ "$TARGET" == *apple* ]]; then owner=(--uid 0 --gid 0 --uname "" --gname ""); fi
+            tar "${owner[@]}" -czf "out/$name.tar.gz" "$name"
             archive="$name.tar.gz"
           fi
           cd out
