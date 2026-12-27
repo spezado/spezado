@@ -92,10 +92,11 @@ has *remove*.
 
 The workspace on each device is encrypted: its database with SQLCipher, the originals each with a key of its own. The
 key of the database is in the key store of the system – the macOS keychain, the Windows credential manager, the Secret
-Service on Linux. Where there is none – a server, a container –, or with `SPEZADO_KEYCHAIN=0` when the workspace is made,
-it is a file in the workspace, `workspace.key`, and whoever has the folder can read the books; `spezado sync start` says
-which. Protect the workspace's folder then. A key store that is there but stays locked, or refuses, is an error: no
-workspace is made, and nothing is written beside the books.
+Service on Linux. Where there is none – a server, a container, a Secret Service without a collection –, or with
+`SPEZADO_KEYCHAIN=0` when the workspace is made, it is a file in the workspace, `workspace.key`, and whoever has the
+folder can read the books; spezado says so when it makes the workspace, and `spezado sync start` says which. Protect the
+workspace's folder then. A key store that is there but stays locked, or refuses, is an error: no workspace is made, and
+nothing is written beside the books.
 
 **A backup** of the folder alone cannot be read when the key is in the key store. Export the books (`spezado export`) or
 keep them synchronised with a second device or a relay, with the recovery code on paper.

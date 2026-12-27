@@ -9,10 +9,11 @@ workspace encrypted on the device. Still a preview: the German mappings are draf
 ### Before updating
 
 - **spezado stands on [kernoid](https://kernoid.dev)** for everything that is not accounting: encrypted spaces, their
-  relay and storage. The workspace is encrypted on the device – the database with SQLCipher, each original with a key
-  of its own, the key in the key store of the system; where that stays locked, no workspace is made. A workspace of 0.3 is taken over when it is first opened, every
-  event with its hash; the device writes on under a new name, the old files stay in `before-0.4`, unencrypted, to be
-  removed by hand ([Synchronisation](docs/sync.md)).
+  relay and storage. The workspace is encrypted on the device – the database with SQLCipher, each original with a key of
+  its own, the key in the key store of the system; where that stays locked, no workspace is made; where there is none,
+  or a Secret Service without a collection, the key is a file beside the books, and spezado says so. A workspace of 0.3
+  is taken over when it is first opened, every event with its hash; the device writes on under a new name, the old files
+  stay in `before-0.4`, unencrypted, to be removed by hand ([Synchronisation](docs/sync.md)).
 - **Synchronisation through `kernoid-relay`** instead of `spezado relay`, which is gone: books synchronised before are
   shared anew. `spezado sync start --key` for relays that ask for one; it shows the space of the books, which `spezado
   sync recover` takes instead of `--books` (API: `space` in the answer of `/sync/start` and in `/sync/recover`, `key`,

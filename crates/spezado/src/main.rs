@@ -755,6 +755,7 @@ fn main() -> Result<()> {
         });
         let workspace = Workspace::create(&directory, device)?;
         println!("workspace for device {} in {}", workspace.device(), directory.display());
+        start::tell_key(&workspace, &directory);
         return Ok(());
     }
     // The terminal interface and the server start from nothing: a workspace for this device, then setting up books.
@@ -762,7 +763,7 @@ fn main() -> Result<()> {
         start::ensure_workspace(&directory)?;
     }
     let mut workspace = Workspace::open(&directory).map_err(|error| not_opened(error, &directory))?;
-    start::tell_moved(&workspace);
+    start::tell_moved(&workspace, &directory);
     match cli.command {
         Commands::Init { .. } | Commands::Autostart { .. } => unreachable!("handled above"),
         Commands::Books => list_books(&workspace),

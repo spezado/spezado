@@ -126,7 +126,8 @@ pub(crate) fn make(directory: &Path, device: DeviceId, key: KeyPlace) -> Result<
     let key_in = match key {
         KeyPlace::Keychain => place(&secret, || {
             keystore::set(SERVICE, &name, &secret)?;
-            keystore::get(SERVICE, &name)
+            // It is kept: a key store that goes away now is not one there never was.
+            keystore::get(SERVICE, &name).map_err(|e| keystore::Error::Other(e.to_string()))
         })?,
         KeyPlace::Workspace => KeyPlace::Workspace,
     };
@@ -273,10 +274,12 @@ mod tests {
     fn the_key_is_beside_the_books_only_without_a_key_store() {
         let key = [7; 32];
         assert_eq!(place(&key, || Ok(Some(key.to_vec()))).unwrap(), KeyPlace::Keychain);
-        assert_eq!(place(&key, || Err(Error::Unreachable("no bus".into()))).unwrap(), KeyPlace::Workspace);
+        for none in ["no bus", "no collection to keep a secret in"] {
+            assert_eq!(place(&key, || Err(Error::Unreachable(none.into()))).unwrap(), KeyPlace::Workspace);
+        }
         for failed in [
             Err(Error::Refused("it stayed locked".into())),
-            Err(Error::Other("no collection".into())),
+            Err(Error::Other("no secret in the answer".into())),
             Ok(None),
             Ok(Some(vec![1])),
         ] {

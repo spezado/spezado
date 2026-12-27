@@ -9,7 +9,7 @@ use kernoid_runtime::{
     system,
 };
 use librotenado::PartyId;
-use spezado_service::{Workspace, new_id};
+use spezado_service::{KeyPlace, Workspace, new_id};
 
 /// The workspace directory: the one given, else `SPEZADO_DIR`, else `spezado` in the data directory of the system.
 pub fn directory(given: Option<PathBuf>) -> Result<PathBuf> {
@@ -26,13 +26,30 @@ pub fn directory(given: Option<PathBuf>) -> Result<PathBuf> {
 pub fn ensure_workspace(directory: &Path) -> Result<()> {
     if !Workspace::exists(directory) {
         let device = format!("device-{}", uuid_suffix()).parse().expect("a valid device name");
-        Workspace::create(directory, device)?;
+        tell_key(&Workspace::create(directory, device)?, directory);
     }
     Ok(())
 }
 
+/// Says that the key of a workspace made just now is a file beside the books, if it is.
+pub fn tell_key(workspace: &Workspace, directory: &Path) {
+    if let Some(told) = key_beside(workspace.key_place(), directory) {
+        eprintln!("{told}");
+    }
+}
+
+fn key_beside(place: KeyPlace, directory: &Path) -> Option<String> {
+    (place == KeyPlace::Workspace).then(|| {
+        format!(
+            "The key of this workspace is not in a key store but a file in {}: whoever has that folder can read the \
+             books – protect it.",
+            directory.display()
+        )
+    })
+}
+
 /// Says where a workspace of a version before 0.4 was left, when it was taken over just now.
-pub fn tell_moved(workspace: &Workspace) {
+pub fn tell_moved(workspace: &Workspace, directory: &Path) {
     if let Some(left) = workspace.moved() {
         eprintln!(
             "This workspace was taken over from an earlier version of spezado and is encrypted now. This device writes on \
@@ -42,6 +59,7 @@ pub fn tell_moved(workspace: &Workspace) {
             workspace.device(),
             left.display()
         );
+        tell_key(workspace, directory);
     }
 }
 
@@ -65,4 +83,16 @@ pub fn host_name() -> String {
 pub fn uuid_suffix() -> String {
     let id: PartyId = new_id();
     id.as_str()[id.as_str().len() - 8..].to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_beside_the_books_is_told() {
+        assert_eq!(key_beside(KeyPlace::Keychain, Path::new("books")), None);
+        let told = key_beside(KeyPlace::Workspace, Path::new("books")).unwrap();
+        assert!(told.contains("a file in books") && told.contains("protect it"), "{told}");
+    }
 }
