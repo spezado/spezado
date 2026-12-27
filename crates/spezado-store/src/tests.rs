@@ -198,7 +198,8 @@ fn the_relay_ends_access_for_a_time() {
     let (mut owner, books) = (create(&owner_dir, "laptop"), books(7));
     owner.found(&books).unwrap();
     owner.share(&books, &kernoid_relay::testing::start(DOMAIN.scheme), None, None).unwrap();
-    let end = now_s() as u64 + 4;
+    // Long enough for a busy machine to invite, join and synchronise before it.
+    let end = now_s() as u64 + 12;
     let invitation = owner.invite_ending(&books, Rights::Read, Some(end)).unwrap();
     let mut auditor = create(&auditor_dir, "auditor");
     auditor.join(&invitation, Some("Auditor")).unwrap();
