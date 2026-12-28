@@ -16,7 +16,7 @@ homepage = "https://spezado.dev/"
 # dependencies.toml.
 [workspace.dependencies]
 # The protocol (MIT, its reference data CC BY 4.0).
-librotenado = "0.27.0"
+librotenado = "0.27.1"
 # The foundation (MIT): encrypted spaces and their store, codecs, keys, HTTP and TLS – and its relay for the tests (AGPL).
 kernoid-auth = { version = "0.12.0", default-features = false, features = ["axum"] }
 kernoid-blob = "0.12.0"

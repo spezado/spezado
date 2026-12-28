@@ -2455,9 +2455,9 @@ dependencies = [
 
 [[package]]
 name = "librotenado"
-version = "0.27.0"
+version = "0.27.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a635f5ba9fc222f92e330e0a0486f9bc30ffcce3154184f6c7959c9d786bd90"
+checksum = "32d0d4d175d31fa628dfa3b55fdd810a4eb0fc7e21a27e811a96007219c94d04"
 dependencies = [
  "kernoid-codec",
  "kernoid-core",

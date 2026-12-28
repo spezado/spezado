@@ -8,6 +8,12 @@ Payroll, taxes, receipts read by their text, fixed assets and contacts, and a se
 workspace encrypted on the device. Still a preview: the German mappings are drafts until tax advisers have reviewed them.
 **Books synchronised before are shared anew after the update**, see below.
 
+### Security
+
+- A small PDF made for it could take all memory when spezado looked for an e-invoice in it, and end the program. All versions
+  up to 0.3.0 are affected (librotenado 0.27.1, GHSA-wc6w-p65v-rcr4). An encrypted PDF is no longer read as an e-invoice.
+- Receipts are read in a process of their own, with limits for memory and time.
+
 ### Before updating
 
 - **spezado stands on [kernoid](https://kernoid.dev)** for everything that is not accounting: encrypted spaces, their
