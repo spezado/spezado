@@ -1,0 +1,20 @@
+2026-02-10  Invoice 1
+            sha256:9ecb51b6f689e551db5d9ef85db5ce096e7ba9677e53170c5e2a4a2c40188e26
+      1200 Bank                                                         1190.00 EUR
+      8400 Erlöse 19 % USt                                             -1000.00 EUR @de-out-19
+      1776 Umsatzsteuer 19 %                                            -190.00 EUR @de-out-19
+2026-02-12  Paper (reversed)
+            sha256:516a6194b94bb3d61d7f011e9fed8f1da4d8903b6deecab8d499823136a5bb0e
+      4930 Bürobedarf                                                     10.00 EUR @de-in-19
+      1576 Abziehbare Vorsteuer 19 %                                       1.90 EUR @de-in-19
+      1200 Bank                                                          -11.90 EUR
+2026-02-13  Booked twice (reversal)
+            sha256:9e06ddd915187eaac5b5e8acacc087e583b8c17b33a429c4f2cd4e5d7135f89f
+      4930 Bürobedarf                                                    -10.00 EUR @de-in-19
+      1576 Abziehbare Vorsteuer 19 %                                      -1.90 EUR @de-in-19
+      1200 Bank                                                           11.90 EUR
+2026-03-01  Invoice 123456XX
+            sha256:e534f6559f11a2ca04d7a52c89a911c6a0cc6162d42886ac6996b8a989298ea2
+      4900 Sonstige betriebliche Aufwendungen                            314.86 EUR @de-in-7
+      1576 Abziehbare Vorsteuer 19 %                                      22.04 EUR @de-in-7
+      1200 Bank                                                         -336.90 EUR

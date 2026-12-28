@@ -21,6 +21,7 @@ work on them at once, point the dependencies at local checkouts with a `[patch.c
 cargo fmt --check
 cargo clippy --all-targets    # no warnings
 cargo test
+python3 scripts/licenses.py --check   # after the build of web/: the licences the programs and the web app bring along
 cargo deny check              # dependencies: advisories, licences, sources
 scripts/check-age.py          # after changing Cargo.lock: no crate younger than 14 days
 cargo run -- --dir /tmp/spezado init
@@ -42,8 +43,14 @@ in `web/package.json`; each is the newest that is at least 14 days old: `scripts
 `minimumReleaseAge` in `web/pnpm-workspace.yaml` for pnpm. A fix for a security advisory may be younger. Each has its
 reason in `dependencies.toml`: what kernoid or a few lines of our own can do needs none.
 
+The programs bring the licences of what others made. After changing a dependency: `pnpm build` in `web/`,
+`python3 scripts/licenses.py`, and `pnpm build` once more, which takes the web app's along. `licenses.toml` says what each is
+built of. A crate without a text of its licence needs one in `scripts/licenses/`, and so do sources in C that come in a crate
+only the build needs, like SQLCipher and OpenSSL: the script does not see them.
+
 The command line is kept as test data in `crates/spezado/testdata/`: `UPDATE_TESTDATA=1 cargo test -p spezado
-command_line` writes it anew, and the diff shows what changed for people and scripts.
+command_line` writes it anew, and the diff shows what changed for people and scripts. `before-0.4/` there
+is a workspace spezado 0.3.0 wrote, with what that program said of it; it is never written anew.
 
 ## Where things go
 

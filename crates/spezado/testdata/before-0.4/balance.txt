@@ -1,0 +1,6 @@
+Ada
+      1200 Bank                                                          853.10 EUR
+      1576 Abziehbare Vorsteuer 19 %                                      22.04 EUR
+      1776 Umsatzsteuer 19 %                                            -190.00 EUR
+      4900 Sonstige betriebliche Aufwendungen                            314.86 EUR
+      8400 Erlöse 19 % USt                                             -1000.00 EUR

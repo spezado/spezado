@@ -57,7 +57,7 @@ SPDX-FileCopyrightText = ["2014, 2015 (URW)++ Design & Development", "2019-2020 
 SPDX-License-Identifier = "OFL-1.1"
 
 [[annotations]]
-path = "crates/spezado-service/tests/data/0*.xml"
+path = ["crates/spezado-service/tests/data/0*.xml", "crates/spezado/testdata/before-0.4/workspace/originals/*"]
 precedence = "override"
 SPDX-FileCopyrightText = "Koordinierungsstelle für IT-Standards (KoSIT)"
 SPDX-License-Identifier = "Apache-2.0"
@@ -85,4 +85,12 @@ SPDX-License-Identifier = "OFL-1.1"
 path = "docs/_includes/components/footer.html"
 precedence = "override"
 SPDX-FileCopyrightText = ["2016 Patrick Marsceill", "falkOSS – Falcon Lake Open Source Software gUG (haftungsbeschränkt) i. G. and the spezado contributors"]
+SPDX-License-Identifier = "MIT"
+
+# The licences the programs and the web app bring along, collected by scripts/licenses.py, and those taken by hand: the
+# texts of their authors, each under the name of what it is for.
+[[annotations]]
+path = ["crates/spezado/licenses.txt", "web/public/licenses.txt", "crates/spezado-api/web/licenses.txt", "scripts/licenses/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "The authors named in the texts"
 SPDX-License-Identifier = "MIT"

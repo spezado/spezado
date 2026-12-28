@@ -1,1 +1,2 @@
 crates/spezado-service/tests/data/statement.mt940 -text
+crates/spezado/testdata/before-0.4/** -text
