@@ -52,7 +52,7 @@ pub use obligations::Obligation;
 pub use payroll::NewEmployment;
 pub use people::ServerPerson;
 pub use spezado_law::de::STATES as GERMAN_STATES;
-pub use spezado_receipts::{Job as ReceiptJob, Reader as ReceiptReader, Reading as ReceiptReading, Vat as ReceiptVat};
+pub use spezado_receipts::{ReadIn, Reading as ReceiptReading, Vat as ReceiptVat, work_apart, works_apart};
 pub use spezado_store::{Author, KeyPlace, Member as SyncMember, RecoveryCode, Report as SyncReport, Rights};
 pub use workflows::{AccountChoice, ReadDocument, SimpleEntry, VatReturnDue, today};
 

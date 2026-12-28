@@ -38,8 +38,10 @@ terminal, the web app, the command line and the API.
 - `spezado-receipts` – the archive of receipts on `aktujo-service`: a space per books, reading (OCR), what a text says as a receipt,
   search, locks; `vat.rs` divides a total by rates of VAT. `spezado-service/src/receipts.rs` makes the booking proposal and
   keeps the archive in step with the books, which carry the originals. The published aktujo, not its checkout.
-  OPEN, with the aktujo after 0.8: `aktujo_service::work_apart()` as the first thing in `main` of both programs, `spezado`
-  and `spezado-tray` – each serves the API itself and so reads receipts in its own process.
+  Files are read in processes of their own: `spezado_service::work_apart()` (aktujo's) is the first thing in `main` of both
+  programs, `spezado` and `spezado-tray`; without it the archive does not open and a server does not start. aktujo's `Worker`
+  reads in the background; the API waits outside the workspace. Tests say `ReadIn::ThisProcess`;
+  `crates/spezado/tests/apart.rs` tries the programs.
 - `spezado-service` – `Workspace`: stamps (HLC, chain), stores and applies commands all or none, also across books;
   set-up, bookings across books (`transaction`), reports, export/import as JSON Lines; `opening.rs` opening balances
   against the opening balance sheet, `review.rs` the review list in words (German, English), `invoicing.rs` the
@@ -119,6 +121,9 @@ that the crates carry them. Change the brand there and copy; never edit the copi
 
 ## Rules
 
+- The licences of what others made are collected by `scripts/licenses.py` (kernoid's, copied as it is) after `licenses.toml`
+  – `crates/spezado/licenses.txt`, `web/public/licenses.txt` –, printed by `spezado licenses` and linked in the web app; CI
+  runs `--check` (CONTRIBUTING.md).
 - `cargo fmt`, `cargo clippy --all-targets` (no warnings) and `cargo test` before every commit; keep
   `docs/spec.md` in step with what is decided. After changing dependencies: open ranges in `Cargo.toml`, versions at least 14 days old in
   `Cargo.lock` (`scripts/check-age.py`, pnpm's `minimumReleaseAge`), a reason for each in `dependencies.toml`, and `cargo deny check`.

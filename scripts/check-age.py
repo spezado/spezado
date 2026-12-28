@@ -28,8 +28,8 @@ SECURITY_FIXES: dict = {
     ("rustls-webpki", "0.103.16"): "RUSTSEC-2026-0382",
     ("webpki-roots", "1.0.10"): "RUSTSEC-2026-0381",
 }
-# The protocol library and the foundation are ours, falkOSS's: they may be as young as they are.
-OWN = {"aktujo-core", "aktujo-extract", "aktujo-rules", "aktujo-scan", "aktujo-service", "librotenado", "kernoid-auth", "kernoid-blob", "kernoid-codec", "kernoid-core", "kernoid-crypt", "kernoid-db", "kernoid-http", "kernoid-relay", "kernoid-runtime", "kernoid-search", "kernoid-spaces"}
+# These and the crates named after them are ours, falkOSS's: they may be as young as they are.
+OWN = ("aktujo", "kernoid", "librotenado")
 HEADERS = {"User-Agent": "spezado check-age (https://github.com/spezado/spezado)"}
 
 
@@ -56,7 +56,7 @@ def young(limit):
         if not package.get("source", "").startswith("registry+"):
             continue
         name, version = package["name"], package["version"]
-        if (name, version) in SECURITY_FIXES or name in OWN:
+        if (name, version) in SECURITY_FIXES or any(name == own or name.startswith(f"{own}-") for own in OWN):
             continue
         published = date(get(f"https://crates.io/api/v1/crates/{name}/{version}")["version"]["created_at"])
         if published > limit:

@@ -149,6 +149,12 @@ jobs:
           name="spezado-${GITHUB_REF_NAME#v}-$TARGET"
           mkdir "$name" out
           cp -R LICENSE LICENSES README.md CHANGELOG.md "$name/"
+          # Those of what others made, as the program prints them: its own and the web app's.
+          program="${CARGO_TARGET_DIR:-target}/$TARGET/release/spezado"
+          "$program" licenses > "$name/licenses.txt"
+          for work in tokio svelte Domitian; do
+            grep -qE "^$work"$'\r?$' "$name/licenses.txt" || { echo "::error::no licence of $work"; exit 1; }
+          done
           if [[ "$TARGET" == *windows* ]]; then
             cp "${CARGO_TARGET_DIR:-target}/$TARGET/release/spezado.exe" "${CARGO_TARGET_DIR:-target}/$TARGET/release/spezado-tray.exe" "$name/"
             7z a -tzip "out/$name.zip" "$name" > /dev/null
@@ -254,7 +260,7 @@ jobs:
             (cd programs && sha256sum -c "$name.tar.gz.sha256" && tar -xzf "$name.tar.gz")
             cp "programs/$name/spezado" "deploy/spezado-${pair%%:*}"
           done
-          cp -R LICENSE LICENSES README.md deploy/
+          cp -R LICENSE LICENSES README.md programs/spezado-"$version"-x86_64-unknown-linux-gnu/licenses.txt deploy/
           mkdir deploy/data
       - name: Build for amd64 and arm64 and push to ghcr.io
         env:
@@ -269,7 +275,7 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build deploy --platform linux/amd64,linux/arm64 --build-arg VERSION="$version" \
-            --tag "$image:$version" --tag "$image:latest" --push
+            --tag "$image:$version" --tag "$image:${version%.*}" --push
 
   # The release on GitHub, last: the changelog's section of the version and the binaries. A pre-release before 1.0.
   announce:

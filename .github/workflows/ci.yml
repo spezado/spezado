@@ -67,9 +67,14 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets
       # Keys of synchronised books stay in the workspace: a runner has no key store of a person to write to.
-      - run: cargo test --locked
+      # With the menu bar, so that `spezado-tray` is tried, too.
+      - run: cargo test --locked --features spezado/tray
         env:
           SPEZADO_KEYCHAIN: "0"
+      # After the build of the web app, whose source maps say what is in it.
+      - name: The licences the programs and the web app bring along are current
+        if: matrix.os == 'linux'
+        run: python3 scripts/licenses.py --check
       # What crates.io will get: every crate packs, with the web app (hence --allow-dirty: its build is not committed).
       - name: Crates pack
         if: matrix.os == 'linux'

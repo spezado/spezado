@@ -400,6 +400,8 @@ kernoid_runtime::commands! {
         },
         /// Writes the description of the API in OpenAPI to standard output.
         Openapi,
+        /// Prints the licences of what others made and is in the program and its web app.
+        Licenses,
         /// Synchronises books with other devices through a relay, end-to-end encrypted; without an action, `all`.
         Sync {
             #[arg(command)]
@@ -725,7 +727,15 @@ fn starts_from_nothing(command: &Commands) -> bool {
     }
 }
 
+/// The licences of what others made and is in the program (`scripts/licenses.py`); the web app brings its own.
+fn licenses() -> String {
+    const PROGRAM: &str = include_str!("../licenses.txt");
+    spezado_api::web_licenses().map_or(PROGRAM.to_owned(), |web| format!("{PROGRAM}{}\n{web}", "-".repeat(80)))
+}
+
 fn main() -> Result<()> {
+    // First of all: started again for a receipt, the program reads that and nothing else.
+    spezado_service::work_apart();
     let cli = arguments(std::env::args_os().skip(1).collect()).unwrap_or_else(|stop| {
         stop.print();
         std::process::exit(stop.code.into())
@@ -734,6 +744,10 @@ fn main() -> Result<()> {
     if let Commands::Openapi = cli.command {
         use spezado_api::utoipa_openapi;
         println!("{}", utoipa_openapi());
+        return Ok(());
+    }
+    if let Commands::Licenses = cli.command {
+        cli::print_text(&licenses());
         return Ok(());
     }
     if let Commands::Autostart { state, port } = cli.command {
@@ -1189,6 +1203,7 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
         Commands::People { .. }
         | Commands::Serve { .. }
         | Commands::Openapi
+        | Commands::Licenses
         | Commands::Sync { .. }
         | Commands::Adapter { .. } => {
             unreachable!("handled in main")

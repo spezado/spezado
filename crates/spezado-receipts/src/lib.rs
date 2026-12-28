@@ -6,16 +6,26 @@
 //! carry their originals themselves, encrypted, to every device that has them, and each fills its archive from there –
 //! so that one invitation gives the books and their receipts.
 
-use std::{collections::BTreeMap, path::Path, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    sync::{Arc, Mutex, MutexGuard},
+    time::{Duration, Instant},
+};
 
 use aktujo_rules::{Recogniser, Rules};
-use aktujo_service::{AppError, Document, KeyError, KeyStore, Kind, NewFile, ReadState, Search, Value, Workspace};
-pub use aktujo_service::{Extraction, Job, Reader, Sha256Hash, SpaceId};
+use aktujo_service::{
+    AppError, Document, Extraction, KeyError, KeyStore, Kind, NewFile, ReadState, Reader, Search, Value, Worker,
+    Workspace,
+};
+pub use aktujo_service::{Sha256Hash, SpaceId, work_apart, works_apart};
 
 mod vat;
 
 pub use vat::Vat;
 
+/// How often whoever waits for a file to be read looks whether it is.
+const LOOK: Duration = Duration::from_millis(20);
 /// How long a file that no books name is kept: a week, as long as spezado keeps what was read and not booked.
 const UNBOOKED_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 
@@ -70,110 +80,155 @@ impl KeyStore for OneKey {
     }
 }
 
-/// The archive.
+/// Where files are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ReadIn {
+    /// In a process of its own for each, with limits: the program itself, started again. It has to call [`work_apart`]
+    /// first in its `main`, or the archive does not open.
+    #[default]
+    OwnProcess,
+    /// Where the program runs, for tests: **a file made for it can take the program down**.
+    ThisProcess,
+}
+
+/// The archive. What it takes in is read in the background, what takes long after the rest.
 #[derive(Debug)]
 pub struct Receipts {
-    archive: Workspace,
-    reader: Arc<Reader>,
+    // Before the archive, so that reading has ended when that closes.
+    worker: Worker,
+    archive: Arc<Mutex<Workspace>>,
+}
+
+fn find<'a>(archive: &'a Workspace, space: &SpaceId, hash: &Sha256Hash) -> Result<Option<&'a Document>, ReceiptError> {
+    let documents = archive.documents(space)?;
+    Ok(documents.into_iter().find(|d| d.versions.iter().any(|v| v.original.hash == *hash)))
+}
+
+fn waiting(state: ReadState) -> bool {
+    matches!(state, ReadState::Waiting | ReadState::Reading)
+}
+
+/// Looks until `done` or for as long as `patience`; whether it was done.
+fn wait_until(patience: Duration, done: impl Fn() -> Result<bool, ReceiptError>) -> Result<bool, ReceiptError> {
+    let start = Instant::now();
+    loop {
+        if done()? {
+            return Ok(true);
+        }
+        if start.elapsed() >= patience {
+            return Ok(false);
+        }
+        std::thread::sleep(LOOK);
+    }
 }
 
 impl Receipts {
-    /// Opens the archive in `folder`, or makes it, encrypted with `key`.
-    pub fn open(folder: &Path, key: [u8; 32]) -> Result<Self, ReceiptError> {
-        Ok(Receipts { archive: Workspace::open(folder, &OneKey(key))?, reader: Arc::new(Reader::builtin()?) })
+    /// Opens the archive in `folder`, or makes it, encrypted with `key`, and begins to read what waits.
+    pub fn open(folder: &Path, key: [u8; 32], read_in: ReadIn) -> Result<Self, ReceiptError> {
+        let reader = match read_in {
+            ReadIn::OwnProcess => Reader::builtin()?,
+            ReadIn::ThisProcess => Reader::in_process()?,
+        };
+        let archive = Arc::new(Mutex::new(Workspace::open(folder, &OneKey(key))?));
+        Ok(Receipts { worker: Worker::start(archive.clone(), reader), archive })
+    }
+
+    fn archive(&self) -> MutexGuard<'_, Workspace> {
+        self.archive.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// The space of the books `books`; made if there is none.
-    pub fn space(&mut self, books: &str) -> Result<SpaceId, ReceiptError> {
-        if let Some(space) = self.archive.spaces()?.into_iter().find(|s| s.name.as_deref() == Some(books)) {
+    pub fn space(&self, books: &str) -> Result<SpaceId, ReceiptError> {
+        let mut archive = self.archive();
+        if let Some(space) = archive.spaces()?.into_iter().find(|s| s.name.as_deref() == Some(books)) {
             return Ok(space.id);
         }
-        let space = self.archive.found_space(books)?;
-        self.archive.import_kinds(&space, kinds())?;
+        let space = archive.found_space(books)?;
+        archive.import_kinds(&space, kinds())?;
         Ok(space)
-    }
-
-    /// What reads: shared, so that reading needs no hold of the archive.
-    pub fn reader(&self) -> Arc<Reader> {
-        self.reader.clone()
-    }
-
-    fn find(&self, space: &SpaceId, hash: &Sha256Hash) -> Result<Option<&Document>, ReceiptError> {
-        let documents = self.archive.documents(space)?;
-        Ok(documents.into_iter().find(|d| d.versions.iter().any(|v| v.original.hash == *hash)))
     }
 
     /// Whether the archive holds a file.
     pub fn holds(&self, space: &SpaceId, hash: &Sha256Hash) -> Result<bool, ReceiptError> {
-        Ok(self.find(space, hash)?.is_some())
+        Ok(find(&self.archive(), space, hash)?.is_some())
     }
 
-    /// Takes a file into the archive; the same file twice is one document.
-    pub fn take(&mut self, space: &SpaceId, name: &str, media_type: &str, bytes: &[u8]) -> Result<(), ReceiptError> {
+    /// Takes a file into the archive, to be read; the same file twice is one document.
+    pub fn take(&self, space: &SpaceId, name: &str, media_type: &str, bytes: &[u8]) -> Result<(), ReceiptError> {
         let name = if name.trim().is_empty() { "receipt" } else { name };
-        let added = self.archive.add_document(space, NewFile { name, media_type, bytes })?;
-        // One let go before and read in again.
-        if self.archive.document(space, &added.document)?.trashed {
-            self.archive.restore(space, &added.document)?;
+        {
+            let mut archive = self.archive();
+            let added = archive.add_document(space, NewFile { name, media_type, bytes })?;
+            // One let go before and read in again.
+            if archive.document(space, &added.document)?.trashed {
+                archive.restore(space, &added.document)?;
+            }
         }
+        self.worker.wake();
         Ok(())
     }
 
-    /// The next file that waits to be read. Read it with [`Receipts::reader`], outside the archive, and hand the result
-    /// to [`Receipts::finish`].
-    pub fn next_to_read(&mut self) -> Result<Option<Job>, ReceiptError> {
-        Ok(self.archive.next_to_read(self.reader.ocr())?)
-    }
-
-    /// Keeps what reading a file gave.
-    pub fn finish(&mut self, job: Job, result: Result<Extraction, String>) -> Result<(), ReceiptError> {
-        Ok(self.archive.finish_reading(job, result, &self.reader)?)
-    }
-
-    /// Whether the file `hash` waits to be read.
+    /// Whether the file `hash` waits to be read, or is being read.
     pub fn waits(&self, space: &SpaceId, hash: &Sha256Hash) -> Result<bool, ReceiptError> {
-        let Some(document) = self.find(space, hash)? else { return Ok(false) };
-        Ok(matches!(self.archive.read_state(space, &document.id)?, ReadState::Waiting | ReadState::Reading))
+        let archive = self.archive();
+        let Some(document) = find(&archive, space, hash)? else { return Ok(false) };
+        Ok(waiting(archive.read_state(space, &document.id)?))
     }
 
-    /// Reads what waits until the file `hash` is read, and says what was recognised in it with rates of VAT in percent
-    /// that may apply; none if it cannot be read.
-    pub fn read(&mut self, space: &SpaceId, hash: &Sha256Hash, rates: &[u32]) -> Result<Option<Reading>, ReceiptError> {
-        loop {
-            let Some(document) = self.find(space, hash)? else { return Ok(None) };
-            let id = document.id.clone();
-            match self.archive.read_state(space, &id)? {
-                ReadState::Done => {
-                    let text = self.archive.read_text(space, &id)?;
-                    return Ok(text.filter(|text| text.words() > 0).map(|text| recognise(&text, rates)));
+    /// Reads what waits for at most `patience`; whether all is read. The rest is read in the background.
+    pub fn read_all(&self, patience: Duration) -> Result<bool, ReceiptError> {
+        self.worker.wake();
+        wait_until(patience, || {
+            let archive = self.archive();
+            for space in archive.spaces()? {
+                for document in archive.documents(&space.id)? {
+                    if !document.trashed && waiting(archive.read_state(&space.id, &document.id)?) {
+                        return Ok(false);
+                    }
                 }
-                ReadState::Failed => return Ok(None),
-                ReadState::Waiting | ReadState::Reading => {}
             }
-            let Some(job) = self.next_to_read()? else { return Ok(None) };
-            let result = self.reader.read(&job);
-            self.finish(job, result)?;
+            Ok(true)
+        })
+    }
+
+    /// What was recognised in the file `hash` with rates of VAT in percent that may apply, once it is read; none if it
+    /// cannot be read, or not within `patience`.
+    pub fn read(
+        &self,
+        space: &SpaceId,
+        hash: &Sha256Hash,
+        rates: &[u32],
+        patience: Duration,
+    ) -> Result<Option<Reading>, ReceiptError> {
+        if !wait_until(patience, || Ok(!self.waits(space, hash)?))? {
+            return Ok(None);
         }
+        let archive = self.archive();
+        let Some(document) = find(&archive, space, hash)? else { return Ok(None) };
+        let text = archive.read_text(space, &document.id)?;
+        Ok(text.filter(|text| text.words() > 0).map(|text| recognise(&text, rates)))
     }
 
     /// Locks a file that is kept for the books, with the reason shown. One locked already stays as it is.
-    pub fn keep(&mut self, space: &SpaceId, hash: &Sha256Hash, reason: &str) -> Result<(), ReceiptError> {
-        if let Some(document) = self.find(space, hash)?
+    pub fn keep(&self, space: &SpaceId, hash: &Sha256Hash, reason: &str) -> Result<(), ReceiptError> {
+        let mut archive = self.archive();
+        if let Some(document) = find(&archive, space, hash)?
             && !document.is_locked()
         {
             let id = document.id.clone();
-            self.archive.lock(space, &id, reason, Some(false))?;
+            archive.lock(space, &id, reason, Some(false))?;
         }
         Ok(())
     }
 
     /// Lets go of files taken in more than a week before `now_ms` and never locked: read, and not recorded in the books.
-    pub fn sweep(&mut self, space: &SpaceId, now_ms: u64) -> Result<usize, ReceiptError> {
+    pub fn sweep(&self, space: &SpaceId, now_ms: u64) -> Result<usize, ReceiptError> {
         let old = |d: &&Document| !d.is_locked() && d.added.wall_ms + UNBOOKED_MS < now_ms;
-        let ids: Vec<_> = self.archive.documents(space)?.into_iter().filter(old).map(|d| d.id.clone()).collect();
+        let mut archive = self.archive();
+        let ids: Vec<_> = archive.documents(space)?.into_iter().filter(old).map(|d| d.id.clone()).collect();
         for id in &ids {
-            self.archive.trash(space, id)?;
-            self.archive.purge(space, id)?;
+            archive.trash(space, id)?;
+            archive.purge(space, id)?;
         }
         Ok(ids.len())
     }
@@ -182,9 +237,10 @@ impl Receipts {
     /// `one OR other`, `issuer:city`, `date:2026-07` –, with the words around what was found.
     pub fn search(&self, space: &SpaceId, words: &str) -> Result<BTreeMap<Sha256Hash, String>, ReceiptError> {
         let search = Search { words: words.to_owned(), spaces: vec![space.clone()], ..Search::default() };
+        let archive = self.archive();
         let mut found = BTreeMap::new();
-        for hit in self.archive.search(&search)? {
-            let hash = self.archive.document(space, &hit.document)?.versions[0].original.hash;
+        for hit in archive.search(&search)? {
+            let hash = archive.document(space, &hit.document)?.versions[0].original.hash;
             found.insert(hash, hit.excerpt.iter().map(|part| part.text.as_str()).collect());
         }
         Ok(found)

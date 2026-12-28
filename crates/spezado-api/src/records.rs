@@ -23,6 +23,11 @@ use utoipa::IntoParams;
 
 use crate::{Api, ApiError, dto};
 
+/// How long a request waits for a receipt to be read. It is read all the same after that, and proposed when it is read in
+/// again.
+const READING: Duration = Duration::from_secs(2 * 60);
+/// How often it looks.
+const LOOK: Duration = Duration::from_millis(100);
 /// How long a document read waits to be recorded.
 const WAITING: Duration = Duration::from_secs(60 * 60);
 
@@ -202,12 +207,18 @@ async fn read_document(
     Query(query): Query<ReadQuery>,
     bytes: Bytes,
 ) -> Result<Json<dto::ReadDocument>, ApiError> {
-    // Reading a photo takes seconds: nobody else waits for it. If it fails, it is a document without a proposal.
-    loop {
-        let (id, name, bytes) = (books_id(&books)?, query.name.clone(), bytes.clone());
-        let waits = api.run(move |workspace| Ok(workspace.receipt_waits(&id, name.as_deref(), &bytes)?)).await;
-        if !waits.unwrap_or(false) || !read_next(&api).await {
-            break;
+    // Reading a photo takes seconds: nobody else waits for it. If it fails or takes too long, it is a document without
+    // a proposal.
+    let (id, name, file) = (books_id(&books)?, query.name.clone(), bytes.clone());
+    let taken = api.run(move |workspace| Ok(workspace.take_receipt(&id, name.as_deref(), &file)?)).await;
+    if let Ok(Some(hash)) = taken {
+        let until = Instant::now() + READING;
+        while Instant::now() < until {
+            let id = books_id(&books)?;
+            if !api.run(move |workspace| Ok(workspace.receipt_waits(&id, &hash)?)).await.unwrap_or(false) {
+                break;
+            }
+            tokio::time::sleep(LOOK).await;
         }
     }
     let pending = api.pending.clone();
@@ -606,23 +617,12 @@ async fn gobd(
     .await
 }
 
-/// Reads the receipt that waits longest, without holding the workspace; whether there was one and it is done.
-async fn read_next(api: &Api) -> bool {
-    let Ok(Some((job, reader))) = api.run(|workspace| Ok(workspace.next_receipt()?)).await else { return false };
-    let read = tokio::task::spawn_blocking(move || {
-        let result = reader.read(&job);
-        (job, result)
-    });
-    let Ok((job, result)) = read.await else { return false };
-    api.run(move |workspace| Ok(workspace.receipt_read(job, result)?)).await.is_ok()
-}
-
-/// Reads receipts that came without being read here – from another device, by an import – in the background, so that
-/// their words are found. The workspace is held only between two of them.
+/// Has receipts read that came without being read here – from another device, by an import –, so that their words are
+/// found. The archive reads in the background; nobody waits for it.
 pub(crate) async fn read_receipts(api: Api) {
     let mut ticks = tokio::time::interval(Duration::from_secs(60));
     loop {
         ticks.tick().await;
-        while read_next(&api).await {}
+        let _ = api.run(|workspace| Ok(workspace.read_receipts(Duration::ZERO)?)).await;
     }
 }

@@ -27,6 +27,7 @@ where the workspace holds several sets of books, `--books`; `spezado help <comma
 | `sync` | synchronises books with other devices and people (`all`); `start`, `invite --rights`, `join`, `recover`, `devices`, `remove` ([Synchronisation](sync.md)) |
 | `tui`, `serve` | the terminal; the web app and API – `serve --listen 0.0.0.0:8443` for other devices, over TLS ([The web app](web-app.md)) |
 | `openapi` | the description of the API |
+| `licenses` | the licences of what others made and is in the program and its web app |
 
 ## A freelancer's quarter
 

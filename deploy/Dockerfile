@@ -16,6 +16,8 @@ LABEL org.opencontainers.image.title="spezado" \
 COPY --chmod=0755 spezado-${TARGETARCH} /usr/local/bin/spezado
 COPY LICENSE README.md /usr/share/doc/spezado/
 COPY LICENSES /usr/share/doc/spezado/LICENSES
+# The licences of what others made and is in the program and its web app; the packages of the base bring their own.
+COPY licenses.txt /usr/share/doc/spezado/licenses.txt
 
 # Not root; the data in a volume the user owns.
 COPY --chown=65532:65532 --chmod=0700 data /data

@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 use librotenado::{BooksId, InvoiceSide, Money, Person};
 use spezado_service::{
-    Customer, InvoiceFormat, InvoiceProfile, KeyPlace, NewInvoice, NewLine, Party, Rights, Workspace, new_id, today,
+    Customer, InvoiceFormat, InvoiceProfile, KeyPlace, NewInvoice, NewLine, Party, ReadIn, Rights, Workspace, new_id,
+    today,
 };
 use spezado_store::DOMAIN;
 
@@ -32,7 +33,9 @@ impl Drop for Scratch {
 
 /// A device whose keys stay in its workspace – tests leave the key store of the machine alone.
 fn device(scratch: &Scratch, name: &str) -> Workspace {
-    Workspace::create_with(&scratch.0, name.parse().unwrap(), KeyPlace::Workspace).unwrap()
+    let mut workspace = Workspace::create_with(&scratch.0, name.parse().unwrap(), KeyPlace::Workspace).unwrap();
+    workspace.read_receipts_in(ReadIn::ThisProcess);
+    workspace
 }
 
 /// The hashes of all events of the books, for comparing devices.

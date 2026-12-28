@@ -153,6 +153,7 @@
     {:else}<Overview />{/if}
   </main>
 {/if}
+<footer class="wrap"><a href="/licenses.txt" target="_blank" rel="noopener">{t("licences")}</a></footer>
 
 <style>
   header { border-bottom: 1px solid var(--line); background: var(--surface); margin-bottom: 1.5rem; }
@@ -169,4 +170,6 @@
   .year input { width: 5.5rem; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   main { padding-bottom: 3rem; }
+  footer { padding-block: 1rem 2rem; font-size: 0.85rem; }
+  footer a { color: var(--muted); }
 </style>

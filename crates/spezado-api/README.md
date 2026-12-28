@@ -7,4 +7,7 @@ Part of **spezado** – free accounting for everyone: people, companies and non-
 
 A building block of the `spezado` command; its interface follows spezado's needs and is not stable before 1.0.
 
+A program that serves the API calls `spezado_service::work_apart()` as the first thing in `main`: receipts are read in
+processes of their own, the program started again. Without it, `serve` refuses to start.
+
 Documentation: https://spezado.dev/ · Source: https://github.com/spezado/spezado · Licence: AGPL-3.0-or-later.

@@ -204,6 +204,7 @@ fn a_photo_of_a_receipt_is_proposed_booked_and_found() {
     let scratch = Scratch::new("receipt");
     let mut workspace =
         Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
+    workspace.read_receipts_in(spezado_service::ReadIn::ThisProcess);
     let mut app = App::new(&mut workspace, Lang::De);
     set_up(&mut app);
     press(&mut app, KeyCode::Char('4'));

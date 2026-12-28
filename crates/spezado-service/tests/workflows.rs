@@ -28,6 +28,7 @@ impl Drop for Scratch {
 fn freelancer(scratch: &Scratch, chart: &str) -> (Workspace, BooksId, PartyId) {
     let mut workspace =
         Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
+    workspace.read_receipts_in(spezado_service::ReadIn::ThisProcess);
     let ada: PartyId = new_id();
     let configuration = serde_json::from_value(serde_json::json!({
         "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": chart,

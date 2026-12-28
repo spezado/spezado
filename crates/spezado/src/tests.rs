@@ -6,7 +6,7 @@ use std::{ffi::OsString, fmt::Write as _, path::Path};
 use kernoid_runtime::cli::program;
 use spezado_service::{KeyPlace, Workspace};
 
-use super::{Cli, arguments, not_opened};
+use super::{Cli, arguments, licenses, not_opened};
 
 /// Every command with its arguments, without `tray`, which only a build with that feature has.
 fn outline() -> String {
@@ -65,4 +65,14 @@ fn only_a_missing_workspace_is_to_be_created() {
     let without_key = told(&folder);
     std::fs::remove_dir_all(&folder).unwrap();
     assert!(without_key.starts_with("books: the key of this workspace is not in "), "{without_key}");
+}
+
+#[test]
+fn it_brings_the_licences_of_what_is_in_it() {
+    let all = licenses();
+    let has = |name: &str| all.lines().any(|line| line == name);
+    for name in ["Rust's standard library", "tokio", "tract-core", "Domitian", "OpenSSL", "krilla"] {
+        assert!(has(name), "{name}");
+    }
+    assert_eq!(has("svelte"), spezado_api::web_licenses().is_some());
 }

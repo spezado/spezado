@@ -9,7 +9,8 @@ nav_order: 2
 
 Every release has an archive per platform – Linux (x86_64, arm64), macOS (arm64) and Windows (x86_64) – with a
 SHA-256 checksum: [releases](https://github.com/spezado/spezado/releases). Unpack it; the archive holds the program
-`spezado` (`spezado.exe`), the licences and the changelog. The web app is built into the program.
+`spezado` (`spezado.exe`), the licences and the changelog. The web app is built into the program. The licences of what
+others made and is in it are in `licenses.txt`; `spezado licenses` prints them, too.
 
 ```sh
 shasum -a 256 -c spezado-*-aarch64-apple-darwin.tar.gz.sha256
@@ -20,6 +21,9 @@ tar -xzf spezado-*-aarch64-apple-darwin.tar.gz
 The binaries are not signed: macOS and Windows may ask before the first start.
 
 ## Build it yourself
+
+`cargo install --locked spezado` builds the released version from crates.io, with the web app; `--features tray` adds the
+icon in the menu bar. Or from the repository:
 
 spezado is written in Rust; the toolchain is picked up from `rust-toolchain.toml` by [rustup](https://rustup.rs).
 The web app needs [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io) to be built – without it, `serve` offers

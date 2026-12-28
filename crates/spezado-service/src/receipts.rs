@@ -8,15 +8,14 @@
 use std::{
     cell::{RefCell, RefMut},
     collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use librotenado::{
     AccountId, AccountKind, Booking, BooksId, ContentHash, CurrencyTable, Date, Document, DocumentId, DocumentKind,
     Money, PartyId, Payload, Posting,
 };
-use spezado_receipts::{Extraction, Job, Reader, Reading, ReceiptError, Receipts, SpaceId, is_readable};
+use spezado_receipts::{ReadIn, Reading, ReceiptError, Receipts, SpaceId, is_readable};
 
 use crate::{AppError, SimpleEntry, Workspace, now_ms};
 
@@ -27,12 +26,25 @@ const KEY: &str = "receipts-key";
 /// The rates of VAT in percent that are looked for on a receipt.
 const RATES: [u32; 2] = [19, 7];
 
+/// How long whoever reads a file in waits for it to be read, unless [`Workspace::receipt_patience`] says otherwise. After that
+/// it is a document without a proposal; it is read all the same, in the background.
+const PATIENCE: Duration = Duration::from_secs(5 * 60);
+
 /// The archive, opened when it is first needed.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Archive {
     receipts: RefCell<Option<Receipts>>,
+    read_in: ReadIn,
+    patience: Duration,
     /// The originals known to be there and locked.
     kept: BTreeSet<(BooksId, ContentHash)>,
+}
+
+impl Default for Archive {
+    fn default() -> Self {
+        let (receipts, kept) = Default::default();
+        Archive { receipts, read_in: ReadIn::OwnProcess, patience: PATIENCE, kept }
+    }
 }
 
 impl From<ReceiptError> for AppError {
@@ -47,6 +59,17 @@ fn hash_of(hash: &ContentHash) -> spezado_receipts::Sha256Hash {
 }
 
 impl Workspace {
+    /// Where receipts are read; without a word, in processes of their own. For tests, which cannot start themselves again.
+    pub fn read_receipts_in(&mut self, read_in: ReadIn) {
+        self.archive.read_in = read_in;
+    }
+
+    /// How long [`Workspace::read_document`] waits for a receipt to be read. Who serves several people waits outside the
+    /// workspace, with [`Workspace::receipt_waits`], and says zero here.
+    pub fn receipt_patience(&mut self, patience: Duration) {
+        self.archive.patience = patience;
+    }
+
     fn receipts(&self) -> Result<RefMut<'_, Receipts>, AppError> {
         let mut opened = self.archive.receipts.borrow_mut();
         if opened.is_none() {
@@ -61,30 +84,43 @@ impl Workspace {
                     key
                 }
             };
-            *opened = Some(Receipts::open(&self.store.directory().join(FOLDER), key.0)?);
+            *opened = Some(Receipts::open(&self.store.directory().join(FOLDER), key.0, self.archive.read_in)?);
         }
         Ok(RefMut::map(opened, |opened| opened.as_mut().expect("opened")))
     }
 
     fn receipts_of(&self, books: &BooksId) -> Result<(RefMut<'_, Receipts>, SpaceId), AppError> {
-        let mut receipts = self.receipts()?;
+        let receipts = self.receipts()?;
         let space = receipts.space(books.as_str())?;
         Ok((receipts, space))
     }
 
-    /// Puts a file that is to be read as a document into the archive, unless it carries an e-invoice, and says whether
-    /// it waits to be read: whoever serves several people reads it by [`Workspace::next_receipt`], without holding the
-    /// workspace, before [`Workspace::read_document`].
-    pub fn receipt_waits(&self, books: &BooksId, name: Option<&str>, bytes: &[u8]) -> Result<bool, AppError> {
+    /// Puts a file that is to be read as a document into the archive, unless it carries an e-invoice, and says under
+    /// which hash it waits to be read, if it does: whoever serves several people asks [`Workspace::receipt_waits`] until it
+    /// no longer does, without holding the workspace meanwhile, and then calls [`Workspace::read_document`].
+    pub fn take_receipt(
+        &self,
+        books: &BooksId,
+        name: Option<&str>,
+        bytes: &[u8],
+    ) -> Result<Option<ContentHash>, AppError> {
         let media_type = crate::workflows::media_type(bytes);
         let carries_invoice = || librotenado::en16931::read_pdf(bytes, &CurrencyTable::v0_1()).is_ok();
         if !is_readable(media_type) || (media_type == "application/pdf" && carries_invoice()) {
-            return Ok(false);
+            return Ok(None);
         }
         self.get(books)?;
-        let (mut receipts, space) = self.receipts_of(books)?;
+        let (receipts, space) = self.receipts_of(books)?;
         receipts.take(&space, name.unwrap_or_default(), media_type, bytes)?;
-        Ok(receipts.waits(&space, &hash_of(&ContentHash::of(bytes)))?)
+        let hash = ContentHash::of(bytes);
+        Ok(receipts.waits(&space, &hash_of(&hash))?.then_some(hash))
+    }
+
+    /// Whether a file in the archive still waits to be read.
+    pub fn receipt_waits(&self, books: &BooksId, hash: &ContentHash) -> Result<bool, AppError> {
+        self.get(books)?;
+        let (receipts, space) = self.receipts_of(books)?;
+        Ok(receipts.waits(&space, &hash_of(hash))?)
     }
 
     /// Reads a photo or a PDF that carries no e-invoice; none if there is nothing to read in it.
@@ -98,10 +134,10 @@ impl Workspace {
         if !is_readable(&document.original.media_type) {
             return Ok(None);
         }
-        let (mut receipts, space) = self.receipts_of(books)?;
+        let (receipts, space) = self.receipts_of(books)?;
         receipts.sweep(&space, now_ms())?;
         receipts.take(&space, name.unwrap_or_default(), &document.original.media_type, bytes)?;
-        Ok(receipts.read(&space, &hash_of(&document.original.hash), &RATES)?)
+        Ok(receipts.read(&space, &hash_of(&document.original.hash), &RATES, self.archive.patience)?)
     }
 
     /// The booking proposed from a receipt read: its total, divided by the rates of VAT it shows, on the account the
@@ -208,7 +244,7 @@ impl Workspace {
         let owner = self.get(books)?.events().owners().first().map(|owner| (*owner).clone());
         let mut kept = Vec::new();
         {
-            let (mut receipts, space) = self.receipts_of(books)?;
+            let (receipts, space) = self.receipts_of(books)?;
             for (hash, document) in recorded {
                 let there = hash_of(&hash);
                 if !receipts.holds(&space, &there)? {
@@ -227,35 +263,16 @@ impl Workspace {
         Ok(())
     }
 
-    /// The next receipt of any books that waits to be read, with what reads it: outside the workspace, since it may take
-    /// seconds. Hand the result to [`Workspace::receipt_read`].
-    pub fn next_receipt(&mut self) -> Result<Option<(Job, Arc<Reader>)>, AppError> {
+    /// Brings the archive up to all books and has it read what waits, for at most `patience`; whether all is read. The
+    /// rest is read in the background, as long as the workspace is open.
+    pub fn read_receipts(&mut self, patience: Duration) -> Result<bool, AppError> {
         for books in self.books.keys().cloned().collect::<Vec<_>>() {
             self.archive_receipts(&books)?;
         }
         if self.archive.receipts.borrow().is_none() && !self.store.directory().join(FOLDER).exists() {
-            return Ok(None);
+            return Ok(true);
         }
-        let mut receipts = self.receipts()?;
-        Ok(receipts.next_to_read()?.map(|job| (job, receipts.reader())))
-    }
-
-    /// Keeps what reading a receipt gave.
-    pub fn receipt_read(&mut self, job: Job, result: Result<Extraction, String>) -> Result<(), AppError> {
-        Ok(self.receipts()?.finish(job, result)?)
-    }
-
-    /// Reads receipts that wait for at most about `time`; whether all are read.
-    pub fn read_receipts(&mut self, time: Duration) -> Result<bool, AppError> {
-        let until = Instant::now() + time;
-        while let Some((job, reader)) = self.next_receipt()? {
-            let result = reader.read(&job);
-            self.receipt_read(job, result)?;
-            if Instant::now() > until {
-                return Ok(false);
-            }
-        }
-        Ok(true)
+        Ok(self.receipts()?.read_all(patience)?)
     }
 
     /// The documents recorded that hold `words`: in the text of the receipt – aktujo's query language, `"two words"`,

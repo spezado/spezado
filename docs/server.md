@@ -67,6 +67,9 @@ API of a server: whoever runs it does this on the command line, while the server
 
 ## Good to know
 
+- The text of photos and PDFs is read in processes of their own with limits, at most 2 GiB each, less on a small machine:
+  one that takes too much is a document without a proposal. Whoever reads one in waits two minutes at most; what takes
+  longer is read in the background, and proposed when it is read in again.
 - A server is **one process on one workspace**, a database in SQLite. Do not start a second one or the terminal
   on the same folder while it runs. PostgreSQL and several processes: **OPEN**.
 - Sessions are in memory and last up to eight hours: after a restart people sign in again. A role taken away at the

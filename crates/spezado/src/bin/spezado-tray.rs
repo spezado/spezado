@@ -34,6 +34,8 @@ kernoid_runtime::commands! {
 }
 
 fn main() {
+    // First of all: started again for a receipt, the program reads that and nothing else.
+    spezado_service::work_apart();
     let cli: Cli = cli::parse("spezado-tray", env!("CARGO_PKG_VERSION"));
     let directory = start::directory(cli.dir.clone());
     if let Err(error) = directory.as_ref().map_err(|e| format_err!("{e:#}")).and_then(|d| run(&cli, d.clone())) {

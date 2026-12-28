@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] – 2026-12-28
+
 Payroll, taxes, receipts read by their text, fixed assets and contacts, and a server for several people – with the
 workspace encrypted on the device. Still a preview: the German mappings are drafts until tax advisers have reviewed them.
 **Books synchronised before are shared anew after the update**, see below.
@@ -30,6 +32,9 @@ workspace encrypted on the device. Still a preview: the German mappings are draf
   Documents are found by the words in them (`/` in the terminal, a search field in the web app, `search` in the API)
   and show how long they must be kept at least (§ 147 AO); in the archive they are locked. API: `reading` in a
   document read, `account` on recording it, `keep_until`.
+- The text of a receipt is read in a process of its own, with limits (aktujo 0.9): one that takes too much memory or time
+  is a document without a proposal and does not take the program with it. What takes long is read after the rest, and
+  through the API nobody waits longer than two minutes for it.
 - **Contacts – customers and suppliers** after librotenado 0008 (0.13): with a number (customers from 10001, suppliers
   from 70001), address, e-mail and phone, VAT identification and tax number, bank account and contact persons; in the
   terminal (tab 9), the web app (*Contacts*) and the API. The customers of the invoice form are the contacts that are
@@ -159,12 +164,14 @@ workspace encrypted on the device. Still a preview: the German mappings are draf
 
 - **On crates.io:** from this release on, spezado is published there with all its crates: `cargo install --locked
   spezado` builds the program with the web app.
+- **The licences of what others made** and is in the program: `spezado licenses` prints them, the archives have them in
+  `licenses.txt`, and the web app leads to its own from the foot of every page.
 - **A container image** for servers with every release, `ghcr.io/spezado/spezado` for Linux on amd64 and arm64: it
   runs `spezado serve`; `deploy/compose.yaml` starts kernoid's relay.
 - **The command line is read by kernoid's `kernoid-runtime`** instead of clap: the same commands, options, answers and
   exit codes; only the help looks a little different. `spezado employment`, `spezado filing` and `spezado sync` may
   say what they do without more: `employment list`, `filing list`, `sync all`.
-- On kernoid 0.12, aktujo 0.8 and librotenado 0.26, all from crates.io.
+- On kernoid 0.12, aktujo 0.9 and librotenado 0.27, all from crates.io.
 - Less from outside: the icon, the embedded web app, the folders of the system and the web app's typed client are
   kernoid's now (`kernoid-desktop`, `kernoid-embed`, `kernoid-runtime`, `@kernoid/sdk/openapi`).
 - The description of the API, `api/openapi.json`, names its licence: MIT.

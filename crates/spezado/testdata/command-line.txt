@@ -166,6 +166,7 @@ autostart
   <state>
   --port default=8048
 openapi
+licenses
 sync
 sync all
 sync start

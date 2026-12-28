@@ -10,7 +10,7 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use spezado_service::Workspace;
+use spezado_service::{ReadIn, Workspace};
 use tower::ServiceExt;
 
 use crate::{Api, router, utoipa_openapi};
@@ -57,8 +57,9 @@ pub(crate) async fn send(
 
 fn setup() -> (Scratch, Api, Router) {
     let scratch = Scratch::new(&format!("{:?}", std::thread::current().id()).replace(['(', ')'], ""));
-    let workspace =
+    let mut workspace =
         Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
+    workspace.read_receipts_in(ReadIn::ThisProcess);
     let api = Api::new(workspace);
     let app = router(api.clone());
     (scratch, api, app)

@@ -6,7 +6,7 @@
 # that speaks TLS in front of it, and name its address in KERNOID_RELAY__HTTP__TRUSTED_PROXIES.
 services:
   relay:
-    image: ${KERNOID_RELAY_IMAGE:-ghcr.io/kernoid/kernoid-relay:0.11.0}
+    image: ${KERNOID_RELAY_IMAGE:-ghcr.io/kernoid/kernoid-relay:0.12.0}
     environment:
       KERNOID_RELAY__DOMAINS: '["spezado"]'
       KERNOID_RELAY__FOUNDING: key

@@ -60,6 +60,14 @@ pub enum ServeError {
     /// What a server is told does not go.
     #[error("{0}")]
     Settings(String),
+    /// Files of others would be read where the server runs, and one made for it could take it down.
+    #[error("the program has to call spezado_service::work_apart() first in main")]
+    NotApart,
+}
+
+/// Whether receipts are read in processes of their own: a server does not start otherwise.
+fn apart() -> Result<(), ServeError> {
+    if spezado_service::works_apart() { Ok(()) } else { Err(ServeError::NotApart) }
 }
 
 /// An answer that went wrong: a status and what to say.
@@ -143,7 +151,9 @@ fn no_randomness(error: secret::NoRandomness) -> ApiError {
 
 impl Api {
     /// The API on a workspace.
-    pub fn new(workspace: Workspace) -> Self {
+    pub fn new(mut workspace: Workspace) -> Self {
+        // A receipt is waited for without the workspace, which the others need meanwhile (`records::read_document`).
+        workspace.receipt_patience(Duration::ZERO);
         let (changes, _) = broadcast::channel(64);
         Api {
             workspace: Arc::new(Mutex::new(workspace)),
@@ -272,6 +282,11 @@ async fn authorise(State(api): State<Api>, headers: HeaderMap, request: Request,
 /// The web app, built by `pnpm build` in `web/` and embedded into this crate; a build without it serves the API alone.
 static WEB: kernoid_embed::Folder = kernoid_embed::folder!("web");
 
+/// The licences of what others made and is in the web app; none in a build without it.
+pub fn web_licenses() -> Option<&'static str> {
+    WEB.get("licenses.txt").and_then(|file| std::str::from_utf8(file.data()).ok())
+}
+
 /// What the web app may load: itself only – no script, style, font or connection elsewhere, no frames.
 const POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
 font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
@@ -346,7 +361,8 @@ fn gated(app: Router, known: forwarded::Listener) -> Router {
 /// Serves the API and the web app for a workspace at `listen` until interrupted. On the device itself (a loopback
 /// address) it speaks HTTP; to other devices only TLS, with a certificate of the workspace's own made for `host` –
 /// the name other devices reach this one by. The pairing code is `pairing` when given, else made up. `ready` is told
-/// what to show; the server stops gracefully when `stop` completes – Ctrl-C on the command line.
+/// what to show; the server stops gracefully when `stop` completes – Ctrl-C on the command line. The program has to call
+/// [`spezado_service::work_apart`] first in its `main`.
 pub fn serve(
     workspace: Workspace,
     listen: SocketAddr,
@@ -355,6 +371,7 @@ pub fn serve(
     ready: impl FnOnce(&Serving),
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), ServeError> {
+    apart()?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let tls = if listen.ip().is_loopback() { None } else { Some(tls::configuration(&workspace, host)?) };
     runtime.block_on(async move {

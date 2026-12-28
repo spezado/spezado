@@ -1517,6 +1517,9 @@ openapi --books 0198c5d2-7a10-7c3e-8f4b-0123456789ab	Cli { dir: None, books: Som
 openapi --dir /tmp/x	Cli { dir: Some("/tmp/x"), books: None, command: Openapi }
 openapi --dir	exit 2
 openapi --	Cli { dir: None, books: None, command: Openapi }
+licenses	Cli { dir: None, books: None, command: Licenses }
+licenses --help	exit 0
+licenses extra	exit 2
 sync	Cli { dir: None, books: None, command: Sync { action: All } }
 sync --help	exit 0
 sync --bogus	exit 2
