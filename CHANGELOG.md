@@ -2,12 +2,13 @@
 
 ## [Unreleased]
 
-## [0.4.1] – 2026-12-28
+## [0.4.2] – 2026-12-28
 
 Payroll, taxes, receipts read by their text, fixed assets and contacts, and a server for several people – with the
 workspace encrypted on the device. Still a preview: the German mappings are drafts until tax advisers have reviewed them.
 **Books synchronised before are shared anew after the update**, see below.
-The tag v0.4.0 was never published: its build for Windows failed.
+The tags v0.4.0 and v0.4.1 did not become releases: a build for Windows and the container image failed. Six of the eight
+crates of 0.4.1 are on crates.io; use 0.4.2.
 
 ### Security
 
