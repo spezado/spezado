@@ -58,6 +58,8 @@ The workspace lives in spezado's folder in your data directory, or wherever `--d
 - **Bank connection** by FinTS.
 - **Law as modules** – Germany is there, then Austria and Switzerland and further European countries; filings to
   tax authorities through adapters (ELSTER first).
+- **One person, several activities** – businesses, a freelance practice and a salary, each in books of its own, joined
+  for the VAT return, the income tax and reports ([docs/spec.md](docs/spec.md), section 5).
 - **Mobile apps** beside the desktop app ([spezado/apps](https://github.com/spezado/apps)).
 
 ## The name

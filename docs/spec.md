@@ -84,6 +84,14 @@ One core, three roles, one protocol:
 - **Books stay apart:** one set of books per organisation or person – the unit of sharing and encryption. A business
   transaction across books (a bill partly private) is one booking in each, linked by a `transaction` (librotenado
   0002) and written together.
+- **Returns and reports across books (planned):** one person can have several businesses, a freelance practice and a
+  salary, each in books of its own. The VAT return covers everything the person does independently ([§ 2 (1)
+  UStG](https://www.gesetze-im-internet.de/ustg_1980/__2.html)), the income tax all kinds of income ([§ 2 (1)
+  EStG](https://www.gesetze-im-internet.de/estg/__2.html)); the result and the trade tax stay with each business. So
+  they are computed over several sets of books, each with its own key, by a device or server that has access to all of
+  them, and lead back to the receipt in each. Nothing is copied from one set to another. A company is an owner of its
+  own and stays out of it but for the salary. **OPEN:** where the joined return is kept and closed; supplies between
+  the activities of one person. librotenado plans the computation ([roadmap](https://librotenado.dev/roadmap.html)).
 - **Synchronisation:** a growing set of events, hybrid logical clocks, a hash chain per device, a review list
   (librotenado 0002); encryption, roster and relay after kernoid's KPR 0012, which meets what librotenado 0006 asks
   of a carrier.
