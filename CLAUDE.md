@@ -9,7 +9,7 @@ monorepo for the Rust core, CLI/TUI, client, relay, backend, desktop app, progre
 modules. The data model and protocol live in [librotenado](https://github.com/librotenado/librotenado) (MIT library,
 CC BY 4.0 specification); the design is in [docs/spec.md](docs/spec.md).
 
-Version 0.4.2, a preview (`CHANGELOG.md`): milestones 0 to 3 and 5 – core, terminal interface, bank, API, web app and
+Version 0.5.0, a preview (`CHANGELOG.md`): milestones 0 to 3 and 5 – core, terminal interface, bank, API, web app and
 synchronisation –, receipts, a server for several people and `spezado tray` with autostart, on librotenado, kernoid and
 aktujo. The crates and what goes where are listed in CONTRIBUTING.md; the plan is in
 [docs/spec.md](docs/spec.md). Releases: a tag `vX.Y.Z` on a commit of `main` runs `.github/workflows/release.yml` –

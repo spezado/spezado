@@ -81,10 +81,13 @@ fn serve_with_icon(workspace: Workspace, listen: SocketAddr, pairing: Option<Str
                 let _ = ready.send(Message::Ready { address, pairing: serving.pairing.clone() });
             },
             // "Quit" in the menu, Ctrl-C, or the system ending the session.
-            async {
-                tokio::select! {
-                    _ = stopped => {}
-                    _ = spezado_api::shutdown_signal() => {}
+            || {
+                let told = spezado_api::shutdown_signal();
+                async move {
+                    tokio::select! {
+                        _ = stopped => {}
+                        () = told => {}
+                    }
                 }
             },
         );

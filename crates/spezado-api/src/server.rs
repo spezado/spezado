@@ -347,15 +347,16 @@ pub(crate) fn seen(workspace: &Workspace) -> Result<Option<BTreeMap<librotenado:
 
 /// Serves people the API and the web app until `stop` completes. `ready` is told that the server listens. The program has
 /// to call [`spezado_service::work_apart`] first in its `main`.
-pub fn serve_people(
+pub fn serve_people<S: Future<Output = ()> + Send + 'static>(
     workspace: Workspace,
     settings: &Settings,
     ready: impl FnOnce(),
-    stop: impl Future<Output = ()> + Send + 'static,
+    stop: impl FnOnce() -> S,
 ) -> Result<(), ServeError> {
     crate::apart()?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     runtime.block_on(async move {
+        let stop = stop();
         let api = Api::for_people(workspace, SignIn::new(settings)?);
         let (over, mut told) = watch::channel(());
         let acceptor = match &settings.tls {

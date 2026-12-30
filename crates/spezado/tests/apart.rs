@@ -77,9 +77,14 @@ mod serving {
     impl Served {
         fn start(program: &str, before: &[&str], folder: &Scratch) -> Self {
             let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap().port();
+            Served::start_with(program, &[before, &["--port", &port.to_string()]].concat(), port, folder)
+        }
+
+        /// The arguments say that it listens at `port`.
+        fn start_with(program: &str, arguments: &[&str], port: u16, folder: &Scratch) -> Self {
             let program = Command::new(program)
-                .args(before)
-                .args(["--port", &port.to_string(), "--dir"])
+                .args(arguments)
+                .arg("--dir")
                 .arg(&folder.0)
                 .env("SPEZADO_KEYCHAIN", "0")
                 .env("SPEZADO_PAIRING_CODE", CODE)
@@ -145,6 +150,37 @@ mod serving {
         assert_eq!(read["reading"]["total"]["value"], "12.39", "{read}");
         assert!(seen, "a process of its own read it");
         assert!(!at_a_file(served.program.id()), "and has ended");
+    }
+
+    /// Tells the program to stop as a system does, and waits until it has.
+    fn stop(mut served: Served) {
+        let told = Command::new("kill").args(["-TERM", &served.program.id().to_string()]).status().unwrap();
+        assert!(told.success());
+        let start = Instant::now();
+        let ended = loop {
+            if let Some(ended) = served.program.try_wait().unwrap() {
+                break ended;
+            }
+            assert!(start.elapsed() < PATIENCE, "it stops");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(ended.success(), "in order, not by the signal: {ended}");
+    }
+
+    #[test]
+    fn told_to_stop_as_soon_as_it_serves_it_ends_in_order() {
+        let folder = Scratch::new("stop-serve");
+        stop(Served::start(SPEZADO, &["serve"], &folder));
+        // For people, too: with the settings of a server, whose provider nobody asks here.
+        let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap().port();
+        let settings = folder.0.join("server.toml");
+        let text = format!(
+            "public_url = \"http://127.0.0.1:{port}/\"\nlisten = \"127.0.0.1:{port}\"\n\
+             [provider]\nissuer = \"http://127.0.0.1:9\"\nclient_id = \"spezado\"\n\
+             client_secret = \"test\"\neveryone = true\nallow_private = true\n"
+        );
+        std::fs::write(&settings, text).unwrap();
+        stop(Served::start_with(SPEZADO, &["serve", "--server", settings.to_str().unwrap()], port, &folder));
     }
 
     #[test]

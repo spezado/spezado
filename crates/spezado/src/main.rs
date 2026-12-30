@@ -794,7 +794,7 @@ fn main() -> Result<()> {
                 workspace,
                 &settings,
                 || println!("spezado serves people at {url}, listening on {listen}. Stop with Ctrl-C."),
-                spezado_api::shutdown_signal(),
+                spezado_api::shutdown_signal,
             )?;
             Ok(())
         }
@@ -818,7 +818,7 @@ fn main() -> Result<()> {
                     }
                     println!("The code is valid for 15 minutes. Stop with Ctrl-C.");
                 },
-                spezado_api::shutdown_signal(),
+                spezado_api::shutdown_signal,
             )?;
             Ok(())
         }

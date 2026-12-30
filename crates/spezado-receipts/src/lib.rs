@@ -94,9 +94,17 @@ pub enum ReadIn {
 /// The archive. What it takes in is read in the background, what takes long after the rest.
 #[derive(Debug)]
 pub struct Receipts {
-    // Before the archive, so that reading has ended when that closes.
     worker: Worker,
     archive: Arc<Mutex<Workspace>>,
+}
+
+/// Reading has ended when the archive closes, also where a runtime of tokio runs, as in the server: there the worker
+/// alone would only be told to stop. The archive is a folder of this device's and needs no runtime, so nothing waits
+/// for the other.
+impl Drop for Receipts {
+    fn drop(&mut self) {
+        self.worker.stop();
+    }
 }
 
 fn find<'a>(archive: &'a Workspace, space: &SpaceId, hash: &Sha256Hash) -> Result<Option<&'a Document>, ReceiptError> {
@@ -273,5 +281,27 @@ fn recognise(text: &Extraction, rates: &[u32]) -> Reading {
         },
         vat: total.as_ref().map(|(total, _)| vat::divide(text, *total, rates)).unwrap_or_default(),
         total,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The server drops its workspace in its runtime, and the program ends after it.
+    #[test]
+    fn dropped_in_a_runtime_reading_has_ended_all_the_same() {
+        let folder = std::env::temp_dir().join(format!("spezado-receipts-drop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let receipts = Receipts::open(&folder, [7; 32], ReadIn::ThisProcess).unwrap();
+        let space = receipts.space("books").unwrap();
+        receipts.take(&space, "photo.jpg", "image/jpeg", include_bytes!("../tests/data/receipt.jpg")).unwrap();
+        let archive = Arc::downgrade(&receipts.archive);
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let context = runtime.enter();
+        drop(receipts);
+        assert!(archive.upgrade().is_none(), "nobody holds the archive any more");
+        drop(context);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

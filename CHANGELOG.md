@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.5.0] – 2026-12-31
+
+On kernoid 0.13, aktujo 0.11 and librotenado 0.28. The workspace stays as it is: replace the program and start it.
+
+Upgrading from 0.4.2 needs nothing else. A relay of 0.12 goes on working; `deploy/compose.yaml` names that of 0.13.2.
+
+### Fixed
+
+- A server told to stop in the moment it said that it serves ended at once instead of in order.
+
+### Changed
+
+- Built on kernoid 0.13.2, aktujo 0.11.0 and librotenado 0.28.0. What `spezado-core` and the crates above it hand on of
+  librotenado keeps its path, but to Rust it is another type than that of 0.27: a program that names librotenado itself raises
+  it together with this version.
+- For programs on `spezado-api`: `serve` and `serve_people` take what makes the signal to stop, not the signal itself –
+  `spezado_api::shutdown_signal` instead of `spezado_api::shutdown_signal()` – and call it in their runtime.
+
 ## [0.4.2] – 2026-12-28
 
 Payroll, taxes, receipts read by their text, fixed assets and contacts, and a server for several people – with the

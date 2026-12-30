@@ -361,20 +361,22 @@ fn gated(app: Router, known: forwarded::Listener) -> Router {
 /// Serves the API and the web app for a workspace at `listen` until interrupted. On the device itself (a loopback
 /// address) it speaks HTTP; to other devices only TLS, with a certificate of the workspace's own made for `host` –
 /// the name other devices reach this one by. The pairing code is `pairing` when given, else made up. `ready` is told
-/// what to show; the server stops gracefully when `stop` completes – Ctrl-C on the command line. The program has to call
+/// what to show; the server stops gracefully when what `stop` makes completes – Ctrl-C on the command line, with
+/// [`shutdown_signal`]. `stop` is called in the server's runtime, before `ready`. The program has to call
 /// [`spezado_service::work_apart`] first in its `main`.
-pub fn serve(
+pub fn serve<S: Future<Output = ()> + Send + 'static>(
     workspace: Workspace,
     listen: SocketAddr,
     host: &str,
     pairing: Option<String>,
     ready: impl FnOnce(&Serving),
-    stop: impl Future<Output = ()> + Send + 'static,
+    stop: impl FnOnce() -> S,
 ) -> Result<(), ServeError> {
     apart()?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let tls = if listen.ip().is_loopback() { None } else { Some(tls::configuration(&workspace, host)?) };
     runtime.block_on(async move {
+        let stop = stop();
         let api = Api::new(workspace);
         let code = match pairing {
             Some(code) => {
