@@ -14,6 +14,8 @@ spezado keeps the books of as many organisations as you like – each person has
 organisation they have access to. It runs on its own as an app, in the terminal or behind a server for larger
 installations, and keeps working offline: data is local first and synchronised end-to-end encrypted.
 
+Why spezado exists and what it wants to become is in the [whitepaper](https://github.com/spezado/whitepaper).
+
 > **Status:** a preview ([what changed](CHANGELOG.md)) – a year of a freelancer or a small company in the terminal,
 > in the web app and in the [desktop app](https://github.com/spezado/apps), in German and English: bank statements,
 > receipts read by their text, e-invoices, invoices written as XRechnung or ZUGFeRD, fixed assets, payroll, the VAT
