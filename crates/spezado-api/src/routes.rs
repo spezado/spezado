@@ -730,6 +730,8 @@ async fn reports(
         let books = books_id(&books)?;
         let owner = owner(workspace, &books)?;
         let (year, first, last) = year_range(query.year);
+        let without_rules = workspace.missing_reports(&books, &owner, first, last)?;
+        let missing = |id: &str| without_rules.iter().any(|m| m.id == id);
         let mut items: Vec<dto::ReportItem> = workspace
             .vat_returns(&books, &owner, year)?
             .into_iter()
@@ -739,6 +741,7 @@ async fn reports(
                 from: r.from.to_string(),
                 to: r.to.to_string(),
                 due: Some(r.due.to_string()),
+                missing: missing("de-ustva"),
             })
             .collect();
         items.extend(workspace.customer_statements(&books, &owner, year)?.into_iter().map(|r| dto::ReportItem {
@@ -747,15 +750,20 @@ async fn reports(
             from: r.from.to_string(),
             to: r.to.to_string(),
             due: Some(r.due.to_string()),
+            missing: false,
         }));
-        for (id, name) in workspace.reports(&books, &owner, first, last)? {
-            if !["de-ustva", "de-zm"].contains(&id) {
+        let annual = workspace.reports(&books, &owner, first, last)?;
+        let annual = annual.into_iter().filter(|(id, _)| *id != "de-zm");
+        // What applies and has no rules in this version is listed, too, so that nobody takes it for not applying.
+        for (id, name) in annual.chain(without_rules.iter().map(|m| (m.id, m.name))) {
+            if id != "de-ustva" {
                 items.push(dto::ReportItem {
                     id: id.into(),
                     name: name.into(),
                     from: first.to_string(),
                     to: last.to_string(),
                     due: None,
+                    missing: missing(id),
                 });
             }
         }
@@ -915,6 +923,7 @@ async fn obligations(
                     from: o.from.to_string(),
                     to: o.to.to_string(),
                     due: o.due.map(|d| d.to_string()),
+                    missing: o.missing,
                 })
                 .collect(),
         ))
@@ -1108,9 +1117,6 @@ async fn change_trade_tax(
         .run(move |workspace| {
             let books = books_id(&books)?;
             let owner = owner(workspace, &books)?;
-            if request.multiplier.is_some_and(|m| m < 200) {
-                return Err(ApiError::bad("a multiplier is at least 200 % (§ 16 Abs. 4 GewStG)"));
-            }
             let from = match &request.from {
                 Some(text) => date(text)?,
                 None => today(),

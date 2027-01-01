@@ -55,6 +55,16 @@ pub enum Issue {
     /// A booking a report per customer cannot place (spec part 0009); found by the law that applies to its owner.
     #[error("{0}")]
     Customer(CustomerProblem),
+    /// A year with bookings for which a check of the law has no rules in this version: its bookings are not checked.
+    #[error(
+        "{report}: this version does not have the rules of {year}; the bookings of the year are not checked for it"
+    )]
+    NoRules {
+        /// The report whose rules are missing, by its name.
+        report: String,
+        /// The year.
+        year: u16,
+    },
 }
 
 /// A booking as the journal shows it.

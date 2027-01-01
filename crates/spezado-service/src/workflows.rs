@@ -16,6 +16,10 @@ use crate::{AppError, ReceiptReading, Workspace, new_id};
 
 /// Today by the device's clock, in its time zone.
 pub fn today() -> Date {
+    #[cfg(feature = "testing")]
+    if let Some(day) = crate::testing::today() {
+        return day;
+    }
     let today = jiff::ZonedDateTime::now().date();
     Date::new(today.year() as u16, today.month() as u8, today.day() as u8).expect("a date of the clock")
 }

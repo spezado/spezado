@@ -253,7 +253,7 @@ impl Workspace {
             .reports(&facts, from, to)
             .into_iter()
             .find(|candidate| candidate.id == report)
-            .ok_or_else(|| AppError::UnknownReport(report.to_owned()))?;
+            .ok_or_else(|| crate::no_report(module, &facts, report, from, to))?;
         let kind = found.filing.ok_or_else(|| AppError::Adapter(format!("{report} is not filed on its own")))?;
         let jurisdiction = facts.country.ok_or_else(|| AppError::NoLaw(owner.clone()))?;
         let events = self.get(books)?.events();

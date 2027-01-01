@@ -34,7 +34,7 @@
       {#each items as o (o.id + o.from)}
         <tr>
           <td><strong>{o.due ? date(o.due, app.lang) : "–"}</strong></td>
-          <td>{o.name}</td>
+          <td>{o.name}{#if o.missing}<br /><span class="muted">{t("noRules")}</span>{/if}</td>
           <td class="muted">{date(o.from, app.lang)} – {date(o.to, app.lang)}</td>
         </tr>
       {/each}

@@ -236,5 +236,8 @@ balances and ledgers, the advance VAT returns with their deadlines and the Anlag
 periods and the data transfer of the GoBD (Z3).
 
 Milestone 0: `spezado init`, `set-up`, `book`, `reverse`, `journal`, `balance`, `report`, `close`, `check`,
-`export` and `import` on a workspace. German reports as librotenado publishes them: the VAT return of 2026, the
-Anlage EÜR of 2025 and 2026, the HGB statements of 2026.
+`export` and `import` on a workspace. German reports as librotenado publishes them: the VAT returns,
+the recapitulative statement, the wage tax return and the HGB statements of 2026 and 2027, the Anlage EÜR of 2025 and 2026.
+Which years a report has rules for stands in one table (`YEARS` in `spezado-law`); a year outside it is listed as missing
+and refused, never computed by the rules of another year. Tests that depend on the date set their day themselves
+(feature `testing` of `spezado-service`) and run in 2026, at the turn of the year and in 2027.

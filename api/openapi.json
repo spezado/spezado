@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "paths": {
     "/api/v1/adapters/{country}": {
@@ -5351,6 +5351,10 @@
             "type": "string",
             "description": "The report or what it is: `de-ustva`, `de-zm`, `de-lsta`, `de-bn`, `de-lstb`, an annual report."
           },
+          "missing": {
+            "type": "boolean",
+            "description": "Whether this version lacks the rules of the year for it: it is due all the same, but there are no figures yet."
+          },
           "name": {
             "type": "string",
             "description": "Its name."
@@ -5787,6 +5791,10 @@
           "paid": {
             "type": "string",
             "description": "The day paid."
+          },
+          "provisional": {
+            "type": "boolean",
+            "description": "Whether its wage tax is provisional: by the rules of the year before, as those of the year are not published; as\na rule to be corrected when they are (§ 41c EStG)."
           },
           "recorded": {
             "type": "boolean",
@@ -6235,6 +6243,10 @@
           "id": {
             "type": "string",
             "description": "Its identity: `de-ustva`."
+          },
+          "missing": {
+            "type": "boolean",
+            "description": "Whether this version lacks the rules of the year for it: it applies, but there are no figures yet."
           },
           "name": {
             "type": "string",
@@ -6773,7 +6785,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The multiplier in percent, at least 200; none when the owner is not subject to trade tax.",
+            "description": "The multiplier in percent, at least 200, from 2027 at least 280; none when the owner is not subject to trade tax.",
             "minimum": 0
           }
         }

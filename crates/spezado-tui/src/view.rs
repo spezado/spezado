@@ -415,7 +415,9 @@ fn draw_tab(frame: &mut Frame, app: &App, area: Rect, hits: &mut Hits) {
                 .map(|r| {
                     let due =
                         r.due.map(|due| format!("  ({} {})", t(Text::Due), app.lang.date(due))).unwrap_or_default();
-                    ListItem::new(format!("{}  {} – {}{due}", r.name, app.lang.date(r.from), app.lang.date(r.to)))
+                    let note = if r.missing { format!("  {}", t(Text::NoRules)) } else { String::new() };
+                    let line = format!("{}  {} – {}{due}{note}", r.name, app.lang.date(r.from), app.lang.date(r.to));
+                    ListItem::new(line).style(if r.missing { dim() } else { Style::default() })
                 })
                 .collect();
             items.extend(app.view.filings.iter().map(|item| {

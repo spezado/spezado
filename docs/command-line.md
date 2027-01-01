@@ -58,10 +58,17 @@ from the remaining terms of the SKR accounts, and – where bookings count in th
 only (`basis` in the API) – the reconciliation to the tax balance sheet. `--year-start-day` lets a financial year
 begin in the middle of a month.
 
+Forms and tariffs are published for each year, and spezado computes a report only by those of its year. Where this version
+does not have them, `spezado report`, `spezado obligations`, the terminal and the web app list the report and say so, and it
+is refused rather than computed by another year's rules. As of this version, 2027 has the VAT returns, the recapitulative
+statement, the wage tax return and the HGB statements; the Anlagen EÜR and AVEÜR of 2027 and the tariff of income tax are
+not published.
+
 The taxes on profit over a financial year: `de-kst` (corporation tax and solidarity surcharge, for corporations)
 and `de-gewst` (trade tax, where the configuration has the multiplier of the municipality: `--trade-tax-multiplier`
 when setting up, `spezado trade-tax 410 --from 2026-01-01` later; `spezado trade-tax --from …` without a number for
-a freelancer). Losses carried forward, the reduction for business land and the size of holdings are not asked for
+a freelancer). The multiplier is at least 200 %, from 2027 at least 280 % (§ 16 Abs. 4 GewStG); a smaller one still set
+from before is refused for 2027, until you state the new one from 2027-01-01. Losses carried forward, the reduction for business land and the size of holdings are not asked for
 yet (librotenado 0012, OPEN).
 
 For a person running a business, `de-est` is the income tax over a calendar year: the profit of the books with what
@@ -90,6 +97,11 @@ spezado payslip --employment <id> --month 2026-01 --wage 4000.00
 spezado payslip --employment <id> --month 2026-02 --wage 4000.00 --one-off 2000.00 --record
 spezado contributions --insurer 87654321 --from 2026-02-01 --to 2026-02-28
 ```
+
+**Wages of 2027.** The contributions follow the values of 2027. The wage tax is provisional: the BMF has not published the
+Programmablaufplan of 2027 and has employers use that of 2026 until then; spezado says so with each payslip. It is as a rule
+to be corrected later (§ 41c EStG). Payslips of minor and short-term employments (person groups 109 and 110) are refused
+for 2027, because this version does not have the levies U1 and U2 of the Minijob-Zentrale for that year.
 
 A minor employment: `--flat --groups 6500 --person-group 109` with the Minijob-Zentrale as insurer, in a private
 household with `--household`; a short-term one: `--short-term --groups 0000 --person-group 110 --end …`. A payslip

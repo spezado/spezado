@@ -201,7 +201,7 @@ pub struct TradeTax {
     /// From when it applies, `YYYY-MM-DD`: when changing, today if none.
     #[serde(default)]
     pub from: Option<String>,
-    /// The multiplier in percent, at least 200; none when the owner is not subject to trade tax.
+    /// The multiplier in percent, at least 200, from 2027 at least 280; none when the owner is not subject to trade tax.
     #[serde(default)]
     pub multiplier: Option<u32>,
 }
@@ -397,6 +397,9 @@ pub struct ReportItem {
     pub to: String,
     /// When an advance VAT return is due.
     pub due: Option<String>,
+    /// Whether this version lacks the rules of the year for it: it applies, but there are no figures yet.
+    #[serde(default)]
+    pub missing: bool,
 }
 
 /// A field of a report.
@@ -1423,6 +1426,10 @@ pub struct PayslipView {
     pub recorded: bool,
     /// The payslip it corrects, if it is a correction.
     pub replaces: Option<String>,
+    /// Whether its wage tax is provisional: by the rules of the year before, as those of the year are not published; as
+    /// a rule to be corrected when they are (§ 41c EStG).
+    #[serde(default)]
+    pub provisional: bool,
 }
 
 /// What the books do not hold of the taxes on profit of a year (librotenado spec part 0012).
@@ -1485,4 +1492,7 @@ pub struct Obligation {
     pub to: String,
     /// The day it is due; none where the law sets none.
     pub due: Option<String>,
+    /// Whether this version lacks the rules of the year for it: it is due all the same, but there are no figures yet.
+    #[serde(default)]
+    pub missing: bool,
 }

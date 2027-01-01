@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::{Facts, LawModule, Report, ReportBasis, StandardAccounts};
+use crate::{Facts, LawModule, Missing, Report, ReportBasis, StandardAccounts};
 use librotenado::{
     AccountId, Chart, ChartTranslation, Date, FilingKind, ReportMapping, ReturnPeriod, TaxSubject, TaxTable,
 };
@@ -39,6 +39,44 @@ pub const STATES: [(&str, &str, &str); 16] = [
     ("DE-SH", "Schleswig-Holstein", "Schleswig-Holstein"),
     ("DE-TH", "Thüringen", "Thuringia"),
 ];
+
+/// The reports with rules of their own for each year – a form, a tariff –, with the first and the last year this version
+/// has them for. A year is added here when librotenado has its mapping or values, never before.
+const YEARS: &[(&str, &str, u16, u16)] = &[
+    ("de-ustva", "Umsatzsteuer-Voranmeldung", 2026, 2027),
+    ("de-ust", "Umsatzsteuererklärung", 2026, 2027),
+    ("de-zm", "Zusammenfassende Meldung", 2026, 2027),
+    ("de-lsta", "Lohnsteuer-Anmeldung", 2026, 2027),
+    // OPEN: the Anlagen EÜR and AVEÜR of 2027 are not published (the BMF publishes them in late summer).
+    ("de-euer", "Anlage EÜR", 2025, 2026),
+    ("de-aveuer", "Anlage AVEÜR", 2026, 2026),
+    ("de-hgb-266", "Bilanz (§ 266 HGB)", 2026, 2027),
+    ("de-hgb-275-gkv", "Gewinn- und Verlustrechnung (§ 275 Abs. 2 HGB)", 2026, 2027),
+    // OPEN: the tariff of 2027 is not enacted (§ 32a EStG).
+    ("de-est", "Einkommensteuer", 2025, 2026),
+    ("de-anlage-g", "Anlage G", 2025, 2026),
+    ("de-anlage-s", "Anlage S", 2025, 2026),
+];
+
+/// Whether this version has the rules of a report for a year.
+fn known(report: &str, year: u16) -> bool {
+    YEARS.iter().any(|(id, _, first, last)| *id == report && (*first..=*last).contains(&year))
+}
+
+/// Who pays the taxes on profit, by the legal form.
+fn tax_subject(facts: &Facts) -> TaxSubject {
+    match facts.legal_form {
+        Some("de-gmbh" | "de-ug" | "de-ag" | "de-kgaa" | "de-se" | "de-eg") => TaxSubject::Corporation,
+        Some("de-ev" | "de-stiftung") => TaxSubject::Association,
+        Some("de-gbr" | "de-ohg" | "de-kg" | "de-gmbh-co-kg" | "de-partg") => TaxSubject::Partnership,
+        _ => TaxSubject::Individual,
+    }
+}
+
+/// Whether a period is a whole calendar year.
+fn calendar_year(from: Date, to: Date) -> bool {
+    from.year() == to.year() && (from.month(), from.day(), to.month(), to.day()) == (1, 1, 12, 31)
+}
 
 /// The German law module.
 #[derive(Debug, Default)]
@@ -73,12 +111,14 @@ impl LawModule for Germany {
 
     fn reports(&self, facts: &Facts, from: Date, to: Date) -> Vec<Report> {
         let configuration = facts.configuration;
-        // The mappings are published per year; a period across years has none. OPEN: mappings of further years.
+        // The mappings are published per year ([`YEARS`]); a period across years has none.
         let year = (from.year() == to.year()).then_some(from.year());
         let mut reports = Vec::new();
         let regular = configuration.vat.as_ref().is_some_and(|vat| vat.scheme.as_str() == "de-regular");
-        if regular && year == Some(2026) {
-            let mapping = ReportMapping::de_ustva_2026();
+        let in_year = |report: &str| year.is_some_and(|year| known(report, year));
+        if regular && in_year("de-ustva") {
+            let mapping =
+                if year == Some(2026) { ReportMapping::de_ustva_2026() } else { ReportMapping::de_ustva_2027() };
             reports.push(Report {
                 id: "de-ustva",
                 name: "Umsatzsteuer-Voranmeldung",
@@ -88,18 +128,23 @@ impl LawModule for Germany {
                 shortened: None,
             });
             // The annual return over the calendar year (§ 18 Abs. 3 UStG), also filed when advance returns were.
-            if from == Date::new(2026, 1, 1).expect("a date") && to == Date::new(2026, 12, 31).expect("a date") {
+            if calendar_year(from, to) {
                 reports.push(Report {
                     id: "de-ust",
                     name: "Umsatzsteuererklärung",
                     basis: ReportBasis::Period,
-                    mapping: ReportMapping::de_ust_2026(),
+                    mapping: if year == Some(2026) {
+                        ReportMapping::de_ust_2026()
+                    } else {
+                        ReportMapping::de_ust_2027()
+                    },
                     filing: Some(FilingKind::VatReturn),
                     shortened: None,
                 });
             }
             // Supplies to businesses in other member states, per customer (§ 18a UStG); none for small businesses
-            // (Abs. 4). Which period applies – month, quarter or year (Abs. 1, 2 and 9) – is the filer's.
+            // (Abs. 4). Which period applies – month, quarter or year (Abs. 1, 2 and 9) – is the filer's. The mapping of
+            // 2026 serves 2027, too: the law is the same.
             reports.push(Report {
                 id: "de-zm",
                 name: "Zusammenfassende Meldung",
@@ -111,18 +156,18 @@ impl LawModule for Germany {
         }
         // The wage tax an employer withheld (§ 41a EStG), from its payslips; which period applies – month, quarter or
         // year (Abs. 2) – is the filer's.
-        if facts.employer && year == Some(2026) {
+        if facts.employer && in_year("de-lsta") {
             reports.push(Report {
                 id: "de-lsta",
                 name: "Lohnsteuer-Anmeldung",
                 basis: ReportBasis::Payroll,
-                mapping: ReportMapping::de_lsta_2026(),
+                mapping: if year == Some(2026) { ReportMapping::de_lsta_2026() } else { ReportMapping::de_lsta_2027() },
                 filing: Some(FilingKind::WageTaxReturn),
                 shortened: None,
             });
         }
         match configuration.accounting.as_ref().map(|code| code.as_str()) {
-            Some("de-cash-basis") if matches!(year, Some(2025 | 2026)) => {
+            Some("de-cash-basis") if in_year("de-euer") => {
                 let mapping =
                     if year == Some(2025) { ReportMapping::de_euer_2025() } else { ReportMapping::de_euer_2026() };
                 reports.push(Report {
@@ -134,7 +179,7 @@ impl LawModule for Germany {
                     shortened: None,
                 });
                 // The register of fixed assets, part of the Anlage EÜR. OPEN: filed together with it.
-                if year == Some(2026) {
+                if in_year("de-aveuer") {
                     reports.push(Report {
                         id: "de-aveuer",
                         name: "Anlage AVEÜR",
@@ -145,7 +190,8 @@ impl LawModule for Germany {
                     });
                 }
             }
-            Some("de-double-entry") if year == Some(2026) => {
+            // §§ 266 and 275 HGB are the same in 2026 and 2027, and so are their mappings.
+            Some("de-double-entry") if in_year("de-hgb-266") => {
                 reports.push(Report {
                     id: "de-hgb-266",
                     name: "Bilanz (§ 266 HGB)",
@@ -205,12 +251,7 @@ impl LawModule for Germany {
         // The taxes on profit of a business over a financial year (librotenado 0012): corporation tax for bodies
         // under the KStG, trade tax where the configuration names the multiplier of the municipality.
         if configuration.accounting.is_some() {
-            let subject = match facts.legal_form {
-                Some("de-gmbh" | "de-ug" | "de-ag" | "de-kgaa" | "de-se" | "de-eg") => TaxSubject::Corporation,
-                Some("de-ev" | "de-stiftung") => TaxSubject::Association,
-                Some("de-gbr" | "de-ohg" | "de-kg" | "de-gmbh-co-kg" | "de-partg") => TaxSubject::Partnership,
-                _ => TaxSubject::Individual,
-            };
+            let subject = tax_subject(facts);
             if matches!(subject, TaxSubject::Corporation | TaxSubject::Association) {
                 reports.push(Report {
                     id: "de-kst",
@@ -221,9 +262,10 @@ impl LawModule for Germany {
                     shortened: None,
                 });
             }
-            // The income tax of a person running the business, over a calendar year from 2025 (§ 25 EStG).
-            let calendar_year = from.month() == 1 && from.day() == 1 && to.month() == 12 && to.day() == 31;
-            if subject == TaxSubject::Individual && calendar_year && year.is_some_and(|y| y >= 2025) {
+            // The income tax of a person running the business, over a calendar year whose tariff is known (§§ 25, 32a
+            // EStG).
+            let calendar_year = calendar_year(from, to);
+            if subject == TaxSubject::Individual && calendar_year && in_year("de-est") {
                 reports.push(Report {
                     id: "de-est",
                     name: "Einkommensteuer",
@@ -235,7 +277,7 @@ impl LawModule for Germany {
             }
             // The lines of the profit in the income tax return: the Anlage G of a trade, the Anlage S of a freelancer,
             // by the Kennzahlen of the forms of 2025 (those of 2026 are not published yet).
-            if subject == TaxSubject::Individual && calendar_year && matches!(year, Some(2025 | 2026)) {
+            if subject == TaxSubject::Individual && calendar_year && in_year("de-anlage-g") {
                 let (id, name) = if configuration.trade_tax_multiplier.is_some() {
                     ("de-anlage-g", "Anlage G")
                 } else {
@@ -262,6 +304,34 @@ impl LawModule for Germany {
             }
         }
         reports
+    }
+
+    fn missing(&self, facts: &Facts, from: Date, to: Date) -> Vec<Missing> {
+        // A period across years has no form of its own.
+        if from.year() != to.year() {
+            return Vec::new();
+        }
+        let year = from.year();
+        let configuration = facts.configuration;
+        let whole = calendar_year(from, to);
+        let accounting = configuration.accounting.as_ref().map(|code| code.as_str());
+        let person = accounting.is_some() && whole && tax_subject(facts) == TaxSubject::Individual;
+        let applies = |report: &str| match report {
+            "de-ustva" | "de-zm" => configuration.vat.as_ref().is_some_and(|vat| vat.scheme.as_str() == "de-regular"),
+            "de-ust" => whole && configuration.vat.as_ref().is_some_and(|vat| vat.scheme.as_str() == "de-regular"),
+            "de-lsta" => facts.employer,
+            "de-euer" | "de-aveuer" => accounting == Some("de-cash-basis"),
+            "de-hgb-266" | "de-hgb-275-gkv" => accounting == Some("de-double-entry"),
+            "de-est" => person,
+            "de-anlage-g" => person && configuration.trade_tax_multiplier.is_some(),
+            "de-anlage-s" => person && configuration.trade_tax_multiplier.is_none(),
+            _ => false,
+        };
+        YEARS
+            .iter()
+            .filter(|(id, ..)| applies(id) && !known(id, year))
+            .map(|&(id, name, _, last)| Missing { id, name, year, later: year > last })
+            .collect()
     }
 
     fn vat_deadline(&self, facts: &Facts, end: Date) -> Date {
@@ -604,9 +674,104 @@ mod tests {
         );
         assert_eq!(ids("2025-01-01", "2025-12-31"), ["de-euer", "de-est", "de-anlage-s"]);
         assert!(ids("2025-12-01", "2026-01-31").is_empty());
+        assert_eq!(ids("2027-01-01", "2027-03-31"), ["de-ustva", "de-zm"]);
+        assert_eq!(ids("2027-01-01", "2027-12-31"), ["de-ustva", "de-ust", "de-zm"]);
         let quarters = Germany.vat_periods(&facts, 2026);
         assert_eq!(quarters.len(), 4);
         assert_eq!(quarters[3], (date("2026-10-01"), date("2026-12-31")));
+    }
+
+    /// What applies by the law and has no rules yet is named, with the year, for every year before and after.
+    #[test]
+    fn rules_that_are_missing_are_named() {
+        let books = configuration("de-cash-basis", Some(("de-regular", "quarter")));
+        let mut facts = Facts::new(&books, None, None);
+        let missing = |facts: &Facts, from, to| -> Vec<(&str, bool)> {
+            Germany.missing(facts, date(from), date(to)).iter().map(|m| (m.id, m.later)).collect()
+        };
+        assert!(missing(&facts, "2026-01-01", "2026-12-31").is_empty());
+        assert_eq!(
+            missing(&facts, "2027-01-01", "2027-12-31"),
+            [("de-euer", true), ("de-aveuer", true), ("de-est", true), ("de-anlage-s", true)]
+        );
+        assert_eq!(missing(&facts, "2027-01-01", "2027-03-31"), [("de-euer", true), ("de-aveuer", true)]);
+        facts.employer = true;
+        let all: Vec<&str> = missing(&facts, "2028-01-01", "2028-12-31").into_iter().map(|(id, _)| id).collect();
+        assert_eq!(all, ["de-ustva", "de-ust", "de-zm", "de-lsta", "de-euer", "de-aveuer", "de-est", "de-anlage-s"]);
+        assert!(missing(&facts, "2025-01-01", "2025-12-31").iter().all(|(_, later)| !later));
+        // Nothing is both there and missing, whatever the year.
+        let gmbh = configuration("de-double-entry", Some(("de-regular", "month")));
+        for year in 2024..2031 {
+            let (from, to) = (Date::new(year, 1, 1).unwrap(), Date::new(year, 12, 31).unwrap());
+            for (books, form) in [(&books, None), (&gmbh, Some("de-gmbh"))] {
+                let facts = Facts::new(books, Some("DE".parse().unwrap()), form);
+                let there: Vec<&str> = Germany.reports(&facts, from, to).iter().map(|r| r.id).collect();
+                let missing = Germany.missing(&facts, from, to);
+                assert!(missing.iter().all(|m| !there.contains(&m.id)), "{year}: {there:?} {missing:?}");
+            }
+        }
+    }
+
+    /// The years of [`YEARS`] are those librotenado has rules for: a mapping of the year, or a tariff.
+    #[test]
+    fn the_years_are_those_librotenado_knows() {
+        for year in 2024..2031 {
+            assert_eq!(known("de-est", year), librotenado::income_tax_tariff(year, 50_000).is_some(), "{year}");
+        }
+        let books = configuration("de-cash-basis", Some(("de-regular", "quarter")));
+        let mut facts = Facts::new(&books, None, None);
+        facts.employer = true;
+        for year in [2026, 2027] {
+            let (from, to) = (Date::new(year, 1, 1).unwrap(), Date::new(year, 12, 31).unwrap());
+            for report in Germany.reports(&facts, from, to) {
+                if ["de-ustva", "de-ust", "de-lsta", "de-euer", "de-aveuer"].contains(&report.id) {
+                    assert_eq!(report.mapping.version, year.to_string(), "{}", report.id);
+                }
+            }
+        }
+    }
+
+    /// What is known to be missing, and why: what was looked for and is not published. An entry goes when the rules come.
+    const AWAITED: &[(&str, u16, &str)] = &[
+        ("de-euer", 2027, "the BMF publishes the Anlage EÜR in late summer"),
+        ("de-aveuer", 2027, "published with the Anlage EÜR"),
+        ("de-est", 2027, "the Einkommensteuerreformgesetz 2027 is not enacted (as of 1 January 2027)"),
+        ("de-anlage-g", 2027, "the forms of a year are published in the year after it"),
+        ("de-anlage-s", 2027, "the forms of a year are published in the year after it"),
+    ];
+
+    /// The reports without rules that nobody has entered as awaited, as of a day: of its year, and from 1 October of the
+    /// year after.
+    fn forgotten(day: Date) -> Vec<(&'static str, u16)> {
+        let next = (day.month() >= 10).then_some(day.year() + 1);
+        [Some(day.year()), next]
+            .into_iter()
+            .flatten()
+            .flat_map(|year| YEARS.iter().map(move |(id, ..)| (*id, year)))
+            .filter(|(id, year)| !known(id, *year) && !AWAITED.iter().any(|(a, y, _)| a == id && y == year))
+            .collect()
+    }
+
+    #[test]
+    fn a_year_nobody_thought_of_is_noticed_from_october_on() {
+        assert!(forgotten(date("2026-10-01")).is_empty());
+        assert!(forgotten(date("2027-09-30")).is_empty());
+        assert_eq!(forgotten(date("2027-10-01")).len(), YEARS.len());
+        // Nothing is awaited that is there.
+        assert!(AWAITED.iter().all(|(id, year, why)| !known(id, *year) && !why.is_empty()));
+    }
+
+    /// Run every day by `.github/workflows/advisories.yml` with the day in `RULES_ON`, never with the other tests: a
+    /// checkout from before stays as it was.
+    #[test]
+    #[ignore = "depends on the day: run daily"]
+    fn rules_are_there_for_the_year_to_come() {
+        let day = std::env::var("RULES_ON").expect("RULES_ON, the day as YYYY-MM-DD");
+        let forgotten = forgotten(date(&day));
+        assert!(
+            forgotten.is_empty(),
+            "no rules for {forgotten:?}: add them to YEARS, or to AWAITED with what was looked for"
+        );
     }
 
     #[test]

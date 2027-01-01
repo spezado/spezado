@@ -1754,6 +1754,8 @@ export interface components {
             from: string;
             /** @description The report or what it is: `de-ustva`, `de-zm`, `de-lsta`, `de-bn`, `de-lstb`, an annual report. */
             id: string;
+            /** @description Whether this version lacks the rules of the year for it: it is due all the same, but there are no figures yet. */
+            missing?: boolean;
             /** @description Its name. */
             name: string;
             /** @description The last day of its period. */
@@ -1902,6 +1904,11 @@ export interface components {
             items: components["schemas"]["PayItem"][];
             /** @description The day paid. */
             paid: string;
+            /**
+             * @description Whether its wage tax is provisional: by the rules of the year before, as those of the year are not published; as
+             *     a rule to be corrected when they are (§ 41c EStG).
+             */
+            provisional?: boolean;
             /** @description Whether it was recorded and booked. */
             recorded: boolean;
             /** @description The payslip it corrects, if it is a correction. */
@@ -2051,6 +2058,8 @@ export interface components {
             from: string;
             /** @description Its identity: `de-ustva`. */
             id: string;
+            /** @description Whether this version lacks the rules of the year for it: it applies, but there are no figures yet. */
+            missing?: boolean;
             /** @description Its name. */
             name: string;
             /** @description The last day of its period. */
@@ -2255,7 +2264,7 @@ export interface components {
             from?: string | null;
             /**
              * Format: int32
-             * @description The multiplier in percent, at least 200; none when the owner is not subject to trade tax.
+             * @description The multiplier in percent, at least 200, from 2027 at least 280; none when the owner is not subject to trade tax.
              */
             multiplier?: number | null;
         };

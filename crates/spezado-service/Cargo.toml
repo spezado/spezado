@@ -15,6 +15,10 @@ categories = ["finance"]
 [lints]
 workspace = true
 
+[features]
+# For tests of the crates above: a day of their own instead of the clock's.
+testing = []
+
 [dependencies]
 jiff = "1.0.3"
 kernoid-core.workspace = true

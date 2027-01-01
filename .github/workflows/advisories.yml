@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Known vulnerabilities of the locked dependencies, every day: ci.yml checks them only on a push, so an advisory
 # published between two pushes would stay unseen until the next one fails for it. Actions are pinned by commit, with the
-# version as a comment.
+# version as a comment. Also every day: whether the rules of the year to come are there.
 name: Advisories
 
 on:
@@ -31,3 +31,13 @@ jobs:
           package_json_file: web/package.json
       - run: pnpm audit
         working-directory: web
+
+  # From 1 October on, the rules of the year to come have to be there, or be entered as awaited.
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rules for the year to come
+        run: |
+          rustup toolchain install
+          RULES_ON=$(date -u +%F) cargo test --locked -p spezado-law --lib -- --ignored --exact de::tests::rules_are_there_for_the_year_to_come

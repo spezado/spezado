@@ -194,6 +194,8 @@ pub struct ReportItem {
     pub to: Date,
     /// When it is due, for an advance VAT return.
     pub due: Option<Date>,
+    /// Whether this version lacks the rules of the year for it.
+    pub missing: bool,
 }
 
 /// What the screens show, read from the workspace after each change.
@@ -395,6 +397,7 @@ impl<'w> App<'w> {
                 from: o.from,
                 to: o.to,
                 due: o.due,
+                missing: o.missing,
             })
             .collect();
         self.view.reports = reports;
@@ -407,6 +410,7 @@ impl<'w> App<'w> {
             from: r.from,
             to: r.to,
             due: Some(r.due),
+            missing: false,
         });
         let names = Names::v0_1(self.lang.code());
         let mut codes = vec![(self.t(Text::NoTax).to_owned(), String::new())];
@@ -764,7 +768,10 @@ impl App<'_> {
                         (field.clone(), name, money.clone())
                     })
                     .collect();
-                let title = format!("{who} {} – {}", self.lang.date(payslip.from), self.lang.date(payslip.to));
+                let mut title = format!("{who} {} – {}", self.lang.date(payslip.from), self.lang.date(payslip.to));
+                if spezado_service::is_provisional(&payslip) {
+                    title.push_str(&format!(" · {}", self.t(Text::WageTaxProvisional)));
+                }
                 let file = format!("payslip-{}-{}", payslip.from, payslip.employment);
                 self.mode = Mode::Figures(Figures { title, law: "de".into(), rows, file, filing: None });
             }
@@ -879,6 +886,9 @@ impl App<'_> {
 
     fn open_report(&mut self, item: &ReportItem) {
         let (Some(books), Some(owner)) = (self.books.clone(), self.owner.clone()) else { return };
+        if item.missing {
+            return self.fail(format!("{} {}: {}", item.name, item.from.year(), self.t(Text::NoRules)));
+        }
         if matches!(item.id, "de-bn" | "de-lstb") {
             self.open_payroll_statement(&books, &owner, item);
             return;
@@ -1268,8 +1278,13 @@ impl App<'_> {
                 }
                 let payslip =
                     self.workspace.payslip(&books, &employment, year, number, items).map_err(|e| e.to_string())?;
+                let provisional = spezado_service::is_provisional(&payslip);
                 self.workspace.record_payslip(&books, payslip).map_err(|e| e.to_string())?;
-                self.say(self.t(Text::PayslipRecorded));
+                let mut text = self.t(Text::PayslipRecorded).to_owned();
+                if provisional {
+                    text.push_str(&format!(" · {}", self.t(Text::WageTaxProvisional)));
+                }
+                self.say(text);
                 Ok(())
             }
             Purpose::Asset => {

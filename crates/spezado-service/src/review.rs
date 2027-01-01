@@ -233,6 +233,16 @@ impl Words<'_> {
             Issue::Statement(problem) => self.statement(problem),
             Issue::Customer(problem) => self.customer(problem),
             Issue::Asset(problem) => self.asset_problem(problem),
+            Issue::NoRules { report, year } => self.say(
+                format!(
+                    "{report}: Diese Version kennt die Regeln für {year} noch nicht; die Buchungen des Jahres sind dafür \
+                     nicht geprüft."
+                ),
+                format!(
+                    "{report}: this version does not have the rules of {year} yet; the bookings of the year are not \
+                     checked for it."
+                ),
+            ),
         }
     }
 

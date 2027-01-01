@@ -83,6 +83,7 @@ fn view(payslip: &Payslip, recorded: bool) -> dto::PayslipView {
         figures: payslip.figures.iter().map(|(n, m)| (n.clone(), format_amount(m))).collect(),
         recorded,
         replaces: payslip.replaces.as_ref().map(ToString::to_string),
+        provisional: spezado_service::is_provisional(payslip),
     }
 }
 

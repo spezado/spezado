@@ -97,9 +97,10 @@
       <ul class="reports">
         {#each reports as item (`${item.id}/${item.from}`)}
           <li>
-            <button class="quiet" onclick={() => open(item)}>{item.name}</button>
+            {#if item.missing}{item.name}{:else}<button class="quiet" onclick={() => open(item)}>{item.name}</button>{/if}
             {date(item.from, app.lang)} – {date(item.to, app.lang)}
             {#if item.due}<span class="muted"> · {t("due")} {date(item.due, app.lang)}</span>{/if}
+            {#if item.missing}<p class="muted">{t("noRules")}</p>{/if}
           </li>
         {/each}
       </ul>

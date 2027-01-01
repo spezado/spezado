@@ -21,20 +21,24 @@ pub struct Obligation {
     pub to: Date,
     /// The day it is due; none where the law sets none.
     pub due: Option<Date>,
+    /// Whether this version lacks the rules of the year for it: it is due all the same, but there are no figures yet.
+    pub missing: bool,
 }
 
 impl Workspace {
     /// What `owner` has to file or pay for the calendar year `year`, by the day it is due – those without one last –,
-    /// then by period.
+    /// then by period. What this version has no rules for in the year is there, too, and says so.
     pub fn obligations(&self, books: &BooksId, owner: &PartyId, year: u16) -> Result<Vec<Obligation>, AppError> {
         let (first, last) = (Date::new(year, 1, 1).expect("a date"), Date::new(year, 12, 31).expect("a date"));
         let mut out = Vec::new();
+        let missing = self.missing_reports(books, owner, first, last)?;
         let item = |id: &'static str, name: &'static str, from: Date, to: Date, due: Option<Date>| Obligation {
             id,
             name,
             from,
             to,
             due,
+            missing: missing.iter().any(|m| m.id == id),
         };
         for r in self.vat_returns(books, owner, year)? {
             out.push(item("de-ustva", "Umsatzsteuer-Voranmeldung", r.from, r.to, Some(r.due)));
@@ -99,6 +103,13 @@ impl Workspace {
                 continue;
             }
             out.push(item(report.id, report.name, first, last, module.annual_deadline(&facts, report.id, year)));
+        }
+        // Those without rules: the periods of the advance and the wage tax returns are known all the same; statements per
+        // customer stand for the year, as their periods follow from their figures.
+        for report in &missing {
+            if !["de-ustva", "de-lsta"].contains(&report.id) {
+                out.push(item(report.id, report.name, first, last, module.annual_deadline(&facts, report.id, year)));
+            }
         }
         // By the day due, those without one last.
         out.sort_by(|a, b| (a.due.is_none(), a.due, a.from, a.id).cmp(&(b.due.is_none(), b.due, b.from, b.id)));

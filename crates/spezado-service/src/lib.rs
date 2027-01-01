@@ -38,6 +38,8 @@ mod people;
 mod receipts;
 mod review;
 mod sync;
+#[cfg(feature = "testing")]
+pub mod testing;
 mod workflows;
 
 pub use assets::{AssetItem, NewAsset};
@@ -49,7 +51,7 @@ pub use invoicing::{
     BOOKING_TAX_CODES, Customer, INVOICE_TAX_CODES, InvoiceFormat, InvoiceProfile, NewInvoice, NewLine, WrittenInvoice,
 };
 pub use obligations::Obligation;
-pub use payroll::NewEmployment;
+pub use payroll::{NewEmployment, PROVISIONAL_SOURCE, is_provisional};
 pub use people::ServerPerson;
 pub use spezado_law::de::STATES as GERMAN_STATES;
 pub use spezado_receipts::{ReadIn, Reading as ReceiptReading, Vat as ReceiptVat, work_apart, works_apart};
@@ -91,6 +93,25 @@ pub enum AppError {
     /// No report of that identity applies to the owner for the period.
     #[error("no report {0:?} applies for this period")]
     UnknownReport(String),
+    /// A report that applies to the owner, but whose rules for the year this version does not have.
+    #[error(
+        "{} ({}): this version of spezado does not have the rules of {}, and does not take those of another year",
+        .0.name, .0.id, .0.year
+    )]
+    NoRules(spezado_law::Missing),
+    /// A tax that cannot be computed from what is given: the report, and why.
+    #[error("{0}: {1}")]
+    Tax(String, String),
+    /// A trade tax multiplier below the least the law has for the year.
+    #[error("a trade tax multiplier is at least {least} % in {year} (§ 16 Abs. 4 GewStG), not {multiplier} %")]
+    Multiplier {
+        /// The multiplier given.
+        multiplier: u32,
+        /// The least of the year.
+        least: u32,
+        /// The year.
+        year: u16,
+    },
     /// An event to import could not be read.
     #[error("line {line}: {error}")]
     Import {
@@ -256,6 +277,25 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64)
 }
 
+/// Refuses a trade tax multiplier below the least of the year it is set from (§ 16 Abs. 4 GewStG).
+fn check_multiplier(multiplier: Option<u32>, year: u16) -> Result<(), AppError> {
+    let least = librotenado::minimum_multiplier(year);
+    match multiplier.filter(|m| *m < least) {
+        Some(multiplier) => Err(AppError::Multiplier { multiplier, least, year }),
+        None => Ok(()),
+    }
+}
+
+/// Why there is no such report: its rules for the year are missing, or it does not apply.
+fn no_report(module: &dyn LawModule, facts: &Facts, report: &str, from: Date, to: Date) -> AppError {
+    // A shortened balance sheet follows from the full one.
+    let form = if report.starts_with("de-hgb-266") { "de-hgb-266" } else { report };
+    match module.missing(facts, from, to).into_iter().find(|missing| missing.id == form) {
+        Some(missing) => AppError::NoRules(missing),
+        None => AppError::UnknownReport(report.to_owned()),
+    }
+}
+
 impl Workspace {
     /// Creates a workspace in `directory` for this device, its key in the key store of the operating system – with
     /// `SPEZADO_KEYCHAIN=0`, or where there is none, in the workspace.
@@ -387,6 +427,7 @@ impl Workspace {
     /// selects the harmonised chart. A national chart in the configuration (`de-skr03`) must be one the law that
     /// applies offers. Returns the identity of the new books.
     pub fn set_up(&mut self, party: Party, configuration: Configuration) -> Result<BooksId, AppError> {
+        check_multiplier(configuration.trade_tax_multiplier, configuration.from.year())?;
         let id: BooksId = new_id();
         let owner = party.id().clone();
         if let Some(name) = &configuration.chart {
@@ -457,6 +498,7 @@ impl Workspace {
         from: Date,
         multiplier: Option<u32>,
     ) -> Result<(), AppError> {
+        check_multiplier(multiplier, from.year())?;
         let mut configuration = self
             .get(books)?
             .events()
@@ -521,17 +563,18 @@ impl Workspace {
                 .filter(|problem| concerns(problem, books, &own))
                 .map(Issue::Transaction),
         );
-        for problem in self.customer_problems(books)? {
-            if !issues.contains(&Issue::Customer(problem.clone())) {
-                issues.push(Issue::Customer(problem));
+        for issue in self.customer_problems(books)? {
+            if !issues.contains(&issue) {
+                issues.push(issue);
             }
         }
         Ok(issues)
     }
 
     /// The bookings the reports per customer of the law that applies cannot place – a VAT identification number of
-    /// the customer missing, or several – over each calendar year with bookings.
-    fn customer_problems(&self, books: &BooksId) -> Result<Vec<librotenado::CustomerProblem>, AppError> {
+    /// the customer missing, or several – over each calendar year with bookings. A year whose report this version does
+    /// not have yet is named itself: what is not checked does not look checked.
+    fn customer_problems(&self, books: &BooksId) -> Result<Vec<Issue>, AppError> {
         let events = self.get(books)?.events();
         let years: BTreeSet<u16> = events
             .ordered()
@@ -555,8 +598,14 @@ impl Workspace {
                 facts.employer = self.is_employer(books, owner, to)?;
                 for report in module.reports(&facts, from, to) {
                     if report.basis == ReportBasis::Customers {
-                        problems.extend(events.customer_report(&report.mapping, &self.chart, owner, from, to)?.1);
+                        let found = events.customer_report(&report.mapping, &self.chart, owner, from, to)?.1;
+                        problems.extend(found.into_iter().map(Issue::Customer));
                     }
+                }
+                if let Some(missing) =
+                    module.missing(&facts, from, to).into_iter().find(|missing| missing.id == "de-zm" && missing.later)
+                {
+                    problems.push(Issue::NoRules { report: missing.name.to_owned(), year });
                 }
             }
         }
@@ -599,6 +648,20 @@ impl Workspace {
         Ok(module.reports(&facts, from, to).into_iter().map(|report| (report.id, report.name)).collect())
     }
 
+    /// The reports that apply to an owner for a period, but whose rules for its year this version does not have.
+    pub fn missing_reports(
+        &self,
+        books: &BooksId,
+        owner: &PartyId,
+        from: Date,
+        to: Date,
+    ) -> Result<Vec<spezado_law::Missing>, AppError> {
+        let (configuration, country, legal_form, module) = self.law_for(books, owner, from)?;
+        let mut facts = Facts::new(&configuration, country, legal_form.as_deref());
+        facts.employer = self.is_employer(books, owner, to)?;
+        Ok(module.missing(&facts, from, to))
+    }
+
     /// The figures of a report for an owner and a period.
     pub fn report(
         &self,
@@ -615,7 +678,7 @@ impl Workspace {
             .reports(&facts, from, to)
             .into_iter()
             .find(|candidate| candidate.id == report)
-            .ok_or_else(|| AppError::UnknownReport(report.to_owned()))?;
+            .ok_or_else(|| no_report(module, &facts, report, from, to))?;
         let events = self.get(books)?.events();
         let fields = match basis {
             ReportBasis::Period => {
@@ -635,7 +698,7 @@ impl Workspace {
                 )?;
                 let tax = events
                     .profit_tax(&self.chart, owner, from, to, &facts)
-                    .map_err(|e| AppError::UnknownReport(format!("{report}: {e}")))?;
+                    .map_err(|e| AppError::Tax(report.to_owned(), e.to_string()))?;
                 match (trade, &tax.trade) {
                     (true, Some(trade)) => trade.fields(),
                     (true, None) => BTreeMap::new(),
@@ -670,7 +733,7 @@ impl Workspace {
                 )?;
                 events
                     .profit_tax(&self.chart, owner, from, to, &facts)
-                    .map_err(|e| AppError::UnknownReport(format!("{report}: {e}")))?
+                    .map_err(|e| AppError::Tax(report.to_owned(), e.to_string()))?
                     .income_tax_lines()
                     .1
             }
@@ -686,9 +749,9 @@ impl Workspace {
                 let facts = librotenado::IncomeTaxFacts::from(&self.income_facts(books, owner, to.year())?);
                 events
                     .income_tax(&self.chart, owner, from, to, &profit, &facts)
-                    .map_err(|e| AppError::UnknownReport(format!("{report}: {e}")))?
+                    .map_err(|e| AppError::Tax(report.to_owned(), e.to_string()))?
                     .map(|tax| tax.fields())
-                    .ok_or_else(|| AppError::UnknownReport(format!("{report}: no tariff for {}", to.year())))?
+                    .ok_or_else(|| AppError::Tax(report.to_owned(), format!("no tariff for {}", to.year())))?
             }
         };
         let (mut terms, mut reconciliation) = (BTreeMap::new(), BTreeMap::new());

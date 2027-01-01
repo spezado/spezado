@@ -20,8 +20,18 @@ use crate::{
 /// A temporary directory, removed when dropped.
 struct Scratch(PathBuf);
 
+/// The days the tests of what depends on the year run on: in 2026, around the turn of the year, and in 2027. The clock of
+/// the machine is never asked, so that a new year breaks none of them.
+const DAYS: [&str; 4] = ["2026-11-15", "2026-12-31", "2027-01-01", "2027-02-15"];
+
 impl Scratch {
     fn new(name: &str) -> Self {
+        Self::on(name, DAYS[0])
+    }
+
+    /// The same with `day` as today.
+    fn on(name: &str, day: &str) -> Self {
+        spezado_service::testing::set_today(Some(day.parse().unwrap()));
         let path = std::env::temp_dir().join(format!("spezado-tui-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         Scratch(path)
@@ -112,7 +122,13 @@ fn a_freelancer_sets_up_books_and_books_a_receipt() {
 
 #[test]
 fn a_booking_is_reversed_and_the_vat_return_shows_it() {
-    let scratch = Scratch::new("reverse");
+    for day in DAYS {
+        reversed_on(day);
+    }
+}
+
+fn reversed_on(day: &str) {
+    let scratch = Scratch::on("reverse", day);
     let mut workspace =
         Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::En);
@@ -137,6 +153,17 @@ fn a_booking_is_reversed_and_the_vat_return_shows_it() {
     // The reports of the year: four advance returns, the annual return, the Anlage EÜR and AVEÜR, the income tax, the Anlage S.
     press(&mut app, KeyCode::Char('6'));
     assert_eq!(app.view.reports.len(), 9, "{:?}", app.view.reports);
+    // In 2027 the last four have no rules yet: they are listed and say so, and open no figures.
+    let missing: Vec<usize> =
+        app.view.reports.iter().enumerate().filter(|(_, r)| r.missing).map(|(row, _)| row).collect();
+    assert_eq!(missing.len(), if day.starts_with("2026") { 0 } else { 4 }, "{:?}", app.view.reports);
+    if let Some(row) = missing.first() {
+        assert!(screen(&app).contains("does not have the rules of the year"), "{}", screen(&app));
+        app.selected[5] = *row;
+        press(&mut app, KeyCode::Enter);
+        assert!(matches!(app.mode, Mode::Normal));
+        assert!(app.status.as_ref().is_some_and(|(error, text)| *error && text.contains("2027")), "{:?}", app.status);
+    }
     let quarter = (
         crate::app::App::rows(&app),
         app.view.reports.iter().position(|r| r.from <= spezado_service::today() && spezado_service::today() <= r.to),
@@ -264,7 +291,13 @@ fn contacts_are_kept_and_changed() {
 
 #[test]
 fn an_employee_is_hired_and_paid_in_the_terminal() {
-    let scratch = Scratch::new("payroll");
+    for day in DAYS {
+        hired_on(day);
+    }
+}
+
+fn hired_on(day: &str) {
+    let scratch = Scratch::on("payroll", day);
     let mut workspace =
         Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
@@ -293,8 +326,17 @@ fn an_employee_is_hired_and_paid_in_the_terminal() {
     assert!(matches!(app.mode, Mode::Normal), "{:?}", app.status);
     assert_eq!(app.view.payslips.len(), 1, "{:?}", app.status);
     assert!(screen(&app).contains("Erika Muster"));
+    // The wage tax of 2027 is computed by the rules of 2026, and says so.
+    let provisional = day.starts_with("2027");
+    assert_eq!(
+        app.status.as_ref().is_some_and(|(_, text)| text.contains("vorläufig")),
+        provisional,
+        "{:?}",
+        app.status
+    );
     press(&mut app, KeyCode::Enter);
     assert!(screen(&app).contains("wage_tax"), "{}", screen(&app));
+    assert_eq!(screen(&app).contains("vorläufig"), provisional, "{}", screen(&app));
 }
 
 #[test]
@@ -408,7 +450,13 @@ fn scroll(app: &mut App, kind: MouseEventKind) {
 
 #[test]
 fn everything_can_be_clicked() {
-    let scratch = Scratch::new("mouse");
+    for day in DAYS {
+        clicked_on(day);
+    }
+}
+
+fn clicked_on(day: &str) {
+    let scratch = Scratch::on("mouse", day);
     let mut workspace =
         Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
     let mut app = App::new(&mut workspace, Lang::De);
@@ -437,12 +485,13 @@ fn everything_can_be_clicked() {
     assert_eq!(postings, [5_000, 950, -5_950], "the tax code followed the account clicked");
 
     // Rows: a click selects, a second opens; the wheel moves.
+    let first = format!("Umsatzsteuer-Voranmeldung  01.01.{}", &day[..4]);
     click(&mut app, "6 Berichte");
     scroll(&mut app, MouseEventKind::ScrollDown);
     assert_eq!(app.selected[5], 1);
-    click(&mut app, "Umsatzsteuer-Voranmeldung  01.01.2026");
+    click(&mut app, &first);
     assert_eq!(app.selected[5], 0);
-    click(&mut app, "Umsatzsteuer-Voranmeldung  01.01.2026");
+    click(&mut app, &first);
     assert!(matches!(app.mode, Mode::Figures(_)));
     click(&mut app, "Esc zurück");
     assert!(matches!(app.mode, Mode::Normal));

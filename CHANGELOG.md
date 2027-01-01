@@ -2,6 +2,61 @@
 
 ## [Unreleased]
 
+## [0.6.0] – 2027-01-01
+
+The rules of 2027. Whoever keeps German books for 2027 updates; the workspace stays as it is.
+
+### Before updating
+
+- **A trade tax multiplier below 280 %**: from 2027 no municipality may set one (§ 16 Abs. 4 GewStG). spezado does not
+  change yours by itself. Until you state the new one, trade tax and corporation tax of 2027 are refused; 2026 and the
+  years before stay as they are. Whether it concerns you shows `spezado report de-gewst --from 2027-01-01 --to
+  2027-12-31`, which then names the multiplier that is too low. Take the new one from your municipality – 280 % is the
+  least, not what applies by itself – and state it once per owner, e.g. for 300 %:
+
+  ```
+  spezado trade-tax 300 --from 2027-01-01
+  ```
+
+  End a server that runs on the workspace first. With several owners in the books, name the one with `--owner`. Always
+  give the number: without one, the command says that the owner pays no trade tax. The web app and the desktop app
+  have no field for it yet.
+- Figures of trade tax for 2027 that an earlier version computed with such a multiplier are too low: compute them again.
+
+### Added
+
+- 2027: the VAT returns (Voranmeldung and annual return), the recapitulative statement, the wage tax return, and the balance
+  sheet and profit and loss account of the HGB.
+- 2027: payslips with the contribution ceilings, rates and limits of the year. **The wage tax is provisional**: the BMF has
+  not published the rules of 2027 and has employers compute by those of 2026 until then. spezado says so with each payslip; it
+  is as a rule to be corrected later (§ 41c EStG).
+- What applies to a business but has no rules for the year in this version is listed as such – in `spezado report`,
+  `spezado obligations`, the terminal, the web app and the API (`missing`) – and refused with that reason. Until now it was
+  left out of the lists, and the report was said not to apply.
+
+### Not yet for 2027
+
+- The Anlagen EÜR and AVEÜR (no form is published), income tax (no tariff is enacted), and payslips of minor and short-term
+  employments (the levies U1 and U2 of the Minijob-Zentrale are missing in this version).
+
+### Fixed
+
+- Trade tax from 2027 was computed with a multiplier below 280 %, the least since then (§ 16 Abs. 4 GewStG), and so too low. It
+  is refused now; what to do is said above.
+- The wage tax certificate left compensation out of line 3, where the forms of 2025, 2026 and 2027 count it. **Certificates of
+  employees with a compensation are to be computed anew**; those of 2026 are due by the end of February 2027.
+- `spezado check` did not say that supplies to other member states are not checked in a year it has no rules for. It names the
+  year now.
+
+### Changed
+
+- Built on kernoid 0.13.3 and librotenado 0.29.0. What `spezado-core` and the crates above it hand on of librotenado keeps its
+  path, but to Rust it is another type than that of 0.28: a program that names librotenado itself raises it together with
+  this version.
+- From 1 October on, a daily check fails while the rules of the year to come are missing and not entered as awaited.
+- For programs on the crates: new variants `Issue::NoRules`, `AppError::NoRules`, `AppError::Tax` and
+  `AppError::Multiplier`, and new fields `missing` and `provisional`.
+
 ## [0.5.0] – 2026-12-31
 
 On kernoid 0.13, aktujo 0.11 and librotenado 0.28. The workspace stays as it is: replace the program and start it.

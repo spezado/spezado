@@ -257,6 +257,10 @@ const en = {
   ledger: "Ledger",
   back: "Back",
   noReports: "No reports for this year.",
+  noRules: "No figures: this version of spezado does not have the rules of the year, and does not take those of another.",
+  wageTaxProvisional:
+    "The wage tax is provisional, by the Programmablaufplan of 2026: that of 2027 is not published, and employers use the earlier one until then (BMF letter of 4 December 2026, IV C 5 - S 2361/00025/017/034). It is as a rule to be corrected later (§ 41c EStG).",
+  provisionalShort: "wage tax provisional by the plan of 2026",
   withinAYear: "of which due within a year",
   afterAYear: "of which due after more than a year",
   noTerm: "without a remaining term – to be divided",
@@ -639,6 +643,10 @@ const de: Texts = {
   ledger: "Kontenblatt",
   back: "Zurück",
   noReports: "Keine Berichte für dieses Jahr.",
+  noRules: "Keine Zahlen: In dieser Version von spezado fehlen die Regeln des Jahres; die eines anderen Jahres nimmt sie nicht.",
+  wageTaxProvisional:
+    "Die Lohnsteuer ist vorläufig nach dem Plan 2026 berechnet: Der Programmablaufplan 2027 ist noch nicht veröffentlicht, Arbeitgeber rechnen bis dahin nach dem von 2026 (BMF-Schreiben vom 4.12.2026, IV C 5 - S 2361/00025/017/034). Sie ist später in der Regel zu korrigieren (§ 41c EStG).",
+  provisionalShort: "Lohnsteuer vorläufig nach dem Plan 2026",
   withinAYear: "davon mit einer Restlaufzeit bis zu einem Jahr",
   afterAYear: "davon mit einer Restlaufzeit von mehr als einem Jahr",
   noTerm: "ohne Restlaufzeit – bitte aufteilen",

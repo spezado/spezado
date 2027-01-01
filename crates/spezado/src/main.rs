@@ -13,7 +13,6 @@ use kernoid_codec::qr::QrCode;
 use kernoid_runtime::{
     bail,
     cli::{self, Stop},
-    ensure,
     error::{Context, Error, Result},
     format_err,
 };
@@ -128,7 +127,7 @@ kernoid_runtime::commands! {
         /// Sets the trade tax multiplier of the municipality (Hebesatz, in percent) from a date on; without one, the owner
         /// is not subject to trade tax – a freelancer.
         TradeTax {
-            /// The multiplier in percent, at least 200.
+            /// The multiplier in percent, at least 200, from 2027 at least 280.
             multiplier: Option<u32>,
             /// From when it applies; default: today.
             #[arg(long)]
@@ -880,6 +879,11 @@ fn main() -> Result<()> {
     }
 }
 
+/// What is said of a report whose rules for a year this version does not have.
+fn no_rules(year: u16) -> String {
+    format!("no figures: this version does not have the rules of {year}")
+}
+
 /// Eight hexadecimal digits from a fresh identity – for a device name nobody chose.
 fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<()> {
     match command {
@@ -899,6 +903,9 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
                 None => {
                     for (id, name) in workspace.reports(books, &owner, from, to)? {
                         println!("{id:<16} {name}");
+                    }
+                    for missing in workspace.missing_reports(books, &owner, from, to)? {
+                        println!("{:<16} {} – {}", missing.id, missing.name, no_rules(missing.year));
                     }
                 }
                 Some(report) => {
@@ -940,7 +947,6 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
         }
         Commands::TradeTax { multiplier, from, owner } => {
             let owner = choose_owner(workspace, books, owner)?;
-            ensure!(multiplier.is_none_or(|m| m >= 200), "a multiplier is at least 200 % (§ 16 Abs. 4 GewStG)");
             let from = from.unwrap_or_else(spezado_service::today);
             workspace.change_trade_tax(books, &owner, from, multiplier)?;
             match multiplier {
@@ -1149,6 +1155,15 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
             for (name, amount) in &payslip.figures {
                 println!("{name:<28} {:>16}", format_amount(amount));
             }
+            if spezado_service::is_provisional(&payslip) {
+                println!(
+                    "The wage tax is provisional, by the Programmablaufplan of {1}: that of {0} is not published, and \
+                     employers use the earlier one until then ({2}). It is as a rule to be corrected later (§ 41c EStG).",
+                    payslip.to.year(),
+                    payslip.to.year() - 1,
+                    spezado_service::PROVISIONAL_SOURCE
+                );
+            }
             if record {
                 workspace.record_payslip(books, payslip)?;
                 println!("recorded and booked");
@@ -1159,7 +1174,8 @@ fn run(workspace: &mut Workspace, books: &BooksId, command: Commands) -> Result<
             let year = year.unwrap_or_else(|| spezado_service::today().year());
             for o in workspace.obligations(books, &owner, year)? {
                 let due = o.due.map(|d| d.to_string()).unwrap_or_else(|| "–".into());
-                println!("{due:<12} {:<10} {} – {}  {}", o.id, o.from, o.to, o.name);
+                let note = if o.missing { format!(" – {}", no_rules(year)) } else { String::new() };
+                println!("{due:<12} {:<10} {} – {}  {}{note}", o.id, o.from, o.to, o.name);
             }
         }
         Commands::WageTaxCertificate { employment, year } => {

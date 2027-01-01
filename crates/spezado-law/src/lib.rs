@@ -87,6 +87,20 @@ pub struct Report {
     pub shortened: Option<librotenado::HgbSize>,
 }
 
+/// A report that applies to an owner for a period by the law, but whose rules for the year of the period the module does
+/// not have: the form is not published, or the module is older than it. The rules of another year never stand in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Missing {
+    /// The report (`de-euer`).
+    pub id: &'static str,
+    /// Its name.
+    pub name: &'static str,
+    /// The year whose rules are missing.
+    pub year: u16,
+    /// Whether the year is after the last one the module has rules for: a later version may bring them.
+    pub later: bool,
+}
+
 /// The accounts of a national chart that workflows book on when nobody chose others: where money is, what is sold
 /// and bought, and where VAT goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,6 +152,12 @@ pub trait LawModule: std::fmt::Debug + Send + Sync {
 
     /// The reports that apply to the owner for the period from `from` to `to`.
     fn reports(&self, facts: &Facts, from: Date, to: Date) -> Vec<Report>;
+
+    /// The reports that apply to the owner for the period, but whose rules for its year this module does not have.
+    fn missing(&self, facts: &Facts, from: Date, to: Date) -> Vec<Missing> {
+        let _ = (facts, from, to);
+        Vec::new()
+    }
 
     /// The periods of advance VAT returns in the calendar year `year`; none when there are none.
     fn vat_periods(&self, facts: &Facts, year: u16) -> Vec<(Date, Date)>;

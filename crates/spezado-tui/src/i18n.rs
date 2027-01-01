@@ -125,6 +125,8 @@ texts! {
     AdditionalRate => "Additional rate %", "Zusatzbeitrag %";
     Net => "Net", "Netto";
     Payout => "Paid out", "Auszahlung";
+    WageTaxProvisional => "wage tax provisional by the plan of 2026 (BMF 4 Dec 2026, IV C 5 - S 2361/00025/017/034)",
+        "Lohnsteuer vorläufig nach dem Plan 2026 (BMF 4.12.2026, IV C 5 - S 2361/00025/017/034)";
     PayslipRecorded => "Payslip recorded and booked", "Lohnabrechnung gespeichert und gebucht";
     Accounts => "Accounts", "Konten";
     Reports => "Reports", "Berichte";
@@ -305,6 +307,8 @@ texts! {
     Preview => "Preview – the mappings are drafts not reviewed by tax advisers, not for a real tax return", "Vorschau – Zuordnungen sind Entwürfe ohne Prüfung durch Steuerberater, nicht für die echte Steuererklärung";
     Field => "Field", "Kennzahl";
     Exported => "Exported to", "Exportiert nach";
+    NoRules => "no figures: this version does not have the rules of the year",
+        "keine Zahlen: In dieser Version fehlen die Regeln des Jahres";
     NoReports => "No reports for this year", "Keine Berichte für dieses Jahr";
     KeyPrepare => "p prepare as a filing", "p als Meldung vorbereiten";
     Filing => "Filing", "Meldung";

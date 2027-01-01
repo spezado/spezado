@@ -4,7 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use librotenado::payroll::{Employment, EmploymentId, GermanEmployment, PayItem, Payslip, PayslipId};
+use librotenado::payroll::{
+    Employment, EmploymentId, GermanEmployment, PayItem, PayrollError, Payslip, PayslipId, wage_tax_is_provisional,
+};
 use librotenado::{Booking, Date, PartyId};
 use spezado_core::Command;
 
@@ -32,6 +34,35 @@ pub struct NewEmployment {
 /// The last day of a month.
 fn last_day(year: u16, month: u8) -> Date {
     (28..=31).rev().find_map(|day| Date::new(year, month, day)).expect("a month has a last day")
+}
+
+/// Where it is said that the wage tax of 2027 is computed by the Programmablaufplan of 2026 for the time being.
+pub const PROVISIONAL_SOURCE: &str = "BMF letter of 4 December 2026, IV C 5 - S 2361/00025/017/034";
+
+/// Whether the wage tax of a payslip is provisional: computed by the rules of the year before, because those of the year
+/// are not published, and as a rule to be corrected when they are (§ 41c EStG). A flat tax is not.
+pub fn is_provisional(payslip: &Payslip) -> bool {
+    wage_tax_is_provisional(payslip.to.year())
+        && !["flat_tax", "flat_wage_tax"].iter().any(|flat| payslip.figures.contains_key(*flat))
+}
+
+/// Why there are no figures, the values missing by their names.
+fn refused(error: &PayrollError) -> AppError {
+    let PayrollError::Values { year, missing } = error else { return AppError::Payroll(error.to_string()) };
+    let names: Vec<String> = missing
+        .iter()
+        .map(|key| match *key {
+            "sv.minor_u1" => "the levy U1 of the Minijob-Zentrale".into(),
+            "sv.minor_u2" => "the levy U2 of the Minijob-Zentrale".into(),
+            "sv.household_accident" => "the accident insurance of a private household".into(),
+            other => other.to_owned(),
+        })
+        .collect();
+    AppError::Payroll(format!(
+        "no payslip for {year} yet: this version of spezado does not have these values of {year}, and does not take those \
+         of another year: {}",
+        names.join(", ")
+    ))
 }
 
 impl Workspace {
@@ -95,8 +126,7 @@ impl Workspace {
         if items.is_empty() {
             return Err(AppError::Payroll("a payslip needs at least one item".into()));
         }
-        let figures =
-            events.payslip_figures(employment, from, to, &items).map_err(|e| AppError::Payroll(e.to_string()))?;
+        let figures = events.payslip_figures(employment, from, to, &items).map_err(|e| refused(&e))?;
         Ok(Payslip {
             id: new_id(),
             employment: employment.clone(),
@@ -128,9 +158,7 @@ impl Workspace {
         if items.is_empty() {
             return Err(AppError::Payroll("a payslip needs at least one item".into()));
         }
-        let figures = events
-            .payslip_figures(&old.employment, old.from, old.to, &items)
-            .map_err(|e| AppError::Payroll(e.to_string()))?;
+        let figures = events.payslip_figures(&old.employment, old.from, old.to, &items).map_err(|e| refused(&e))?;
         Ok(Payslip {
             id: new_id(),
             employment: old.employment,

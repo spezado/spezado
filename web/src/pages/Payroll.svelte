@@ -198,6 +198,7 @@
           {/each}
         </tbody>
       </table>
+      {#if preview.provisional}<p class="muted">{t("wageTaxProvisional")}</p>{/if}
     {/if}
 
     <h2>{t("payslips")} {app.year}</h2>
@@ -209,7 +210,7 @@
         <tbody>
           {#each payslips as p (p.id)}
             <tr>
-              <td>{nameOf(p.employment)}{p.replaces ? ` (${t("correction")})` : ""}</td>
+              <td>{nameOf(p.employment)}{p.replaces ? ` (${t("correction")})` : ""}{#if p.provisional}<br /><span class="muted">{t("provisionalShort")}</span>{/if}</td>
               <td>{date(p.from, app.lang)}</td><td>{date(p.to, app.lang)}</td>
               <td class="number">{figure(p, "gross")}</td><td class="number">{figure(p, "net")}</td><td class="number">{figure(p, "payout")}</td>
               <td><button class="quiet" onclick={() => correct(p)}>{t("correct")}</button></td>

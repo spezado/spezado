@@ -92,9 +92,10 @@ impl ApiError {
 impl From<AppError> for ApiError {
     fn from(error: AppError) -> Self {
         let status = match &error {
-            AppError::UnknownBooks(_) | AppError::UnknownReport(_) | AppError::UnknownPerson(_) => {
-                StatusCode::NOT_FOUND
-            }
+            AppError::UnknownBooks(_)
+            | AppError::UnknownReport(_)
+            | AppError::NoRules(_)
+            | AppError::UnknownPerson(_) => StatusCode::NOT_FOUND,
             AppError::Command(CommandError::NotFounded) => StatusCode::NOT_FOUND,
             AppError::Store(_) | AppError::Write { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::FinTsNotRegistered | AppError::FinTsNotBuilt => StatusCode::NOT_IMPLEMENTED,

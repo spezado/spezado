@@ -9,7 +9,7 @@ monorepo for the Rust core, CLI/TUI, client, relay, backend, desktop app, progre
 modules. The data model and protocol live in [librotenado](https://github.com/librotenado/librotenado) (MIT library,
 CC BY 4.0 specification); the design is in [docs/spec.md](docs/spec.md).
 
-Version 0.5.0, a preview (`CHANGELOG.md`): milestones 0 to 3 and 5 – core, terminal interface, bank, API, web app and
+Version 0.6.0, a preview (`CHANGELOG.md`): milestones 0 to 3 and 5 – core, terminal interface, bank, API, web app and
 synchronisation –, receipts, a server for several people and `spezado tray` with autostart, on librotenado, kernoid and
 aktujo. The crates and what goes where are listed in CONTRIBUTING.md; the plan is in
 [docs/spec.md](docs/spec.md). Releases: a tag `vX.Y.Z` on a commit of `main` runs `.github/workflows/release.yml` –
@@ -46,6 +46,10 @@ terminal, the web app, the command line and the API.
   set-up, bookings across books (`transaction`), reports, export/import as JSON Lines; `opening.rs` opening balances
   against the opening balance sheet, `review.rs` the review list in words (German, English), `invoicing.rs` the
   seller's details and customers (settings per books), invoice numbers and invoices written as XRechnung (UBL).
+  What a year has rules for stands in `YEARS` (`spezado-law/src/de/mod.rs`): a year is added when librotenado has its mapping
+  or values; what is missing is listed and refused (`missing_reports`, `AppError::NoRules`). Tests that depend on the date set
+  it (`spezado_service::testing::set_today`, feature `testing`) – never the clock of the machine. From 1 October on the
+  daily check (`advisories.yml`) fails while the year to come lacks rules that are not entered in `AWAITED` beside it.
 - `spezado-tui` – the terminal interface (ratatui): `app.rs` is the state and what each key and click does (tested
   without a terminal, `TestBackend`), `view.rs` draws it and returns what was drawn where (`Hits`) – a click is
   mapped to the key or row under it –, `form.rs` the forms and the account search, `i18n.rs` every text in
