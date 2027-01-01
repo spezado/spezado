@@ -10,11 +10,17 @@ Update spezado on every device of synchronised books.
   device goes on with its own. They count in every sum as before, also those that are there already. Until their time has come,
   the web app, the terminal and the command line say on every page and with every command which device wrote them, how
   many there are and up to when they are dated, and meanwhile
-  - a period cannot be closed, and a filing neither prepared nor submitted, other than as a test;
+  - a period cannot be closed;
+  - a filing is submitted only after a person was shown the devices, the entries and their dates and confirmed it, for each
+    filing anew; who did, when and what was shown is kept on the device. A filing that is dated ahead itself is prepared
+    again, and the new one says that the first may have been submitted already;
   - what such an entry is about cannot be changed: the change would have no effect. Bookings and reversals go on.
-- API: `held_back` in the list of books.
+- A filing is not submitted when another for the same period was, unless it corrects that one.
+- API: `held_back` in the list of books; `held_back`, `warning` and `confirmations` of a filing, `confirmed` when submitting: without
+  it, a filing with a warning is answered with 409. Command line: `spezado filing submit --confirm`.
 - For programs on `spezado-store`: `Store::load` gives a `Loaded`: the events, the latest time a clock follows, and what is dated
-  ahead. `Report::held_back`, `Store::held_back`, `Workspace::held_back` and `AppError::HeldBack` are new.
+  ahead. `Report::held_back`, `Store::held_back`, `Workspace::held_back`, `Workspace::filing_warning`, `Workspace::submit_confirmed`,
+  `Workspace::confirmations`, `AppError::HeldBack` and `AppError::Unconfirmed` are new.
 
 ## [0.6.1] – 2027-01-02
 

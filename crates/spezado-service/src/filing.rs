@@ -14,7 +14,11 @@ use serde::{Deserialize, Serialize};
 use spezado_core::Command;
 use spezado_law::{Facts, ReportBasis};
 
-use crate::{AppError, BooksId, KeyPlace, PartyId, Workspace, new_id, today, wanted_key_place};
+use crate::{
+    AppError, BooksId, KeyPlace, PartyId, Workspace,
+    confirm::{alike, standing},
+    new_id, today, wanted_key_place,
+};
 
 /// The setting of a country's adapter, in the workspace: `adapter:DE`.
 fn setting_key(country: Country) -> String {
@@ -56,6 +60,9 @@ pub struct FilingItem {
     pub outdated: bool,
     /// The documents of what the authority returned, in the order received.
     pub documents: Vec<DocumentId>,
+    /// An entry about this filing is dated too far ahead: what is recorded about it now would have no effect. One not
+    /// submitted is prepared again, as another.
+    pub held_back: bool,
 }
 
 impl Workspace {
@@ -113,6 +120,7 @@ impl Workspace {
     pub fn filings(&self, books: &BooksId) -> Result<Vec<FilingItem>, AppError> {
         let events = self.get(books)?.events();
         let states = events.filings();
+        let held = self.held_subjects(books);
         let mut items = Vec::new();
         for (_, event) in events.ordered() {
             let Payload::FilingPrepared { filing } = &event.payload else { continue };
@@ -136,14 +144,17 @@ impl Workspace {
                 .flatten()
                 .collect();
             let outdated = *state != FilingState::Accepted && self.content_now(books, filing)? != filing.content;
-            items.push(FilingItem { filing: filing.clone(), state: *state, outdated, documents });
+            let held_back = held.contains(&format!("filing {}", filing.id));
+            items.push(FilingItem { filing: filing.clone(), state: *state, outdated, documents, held_back });
         }
         Ok(items)
     }
 
     /// Prepares the filing of a report for an owner and a period: derives its content from the books as they are and
     /// records it. A filing of the same kind and period that was submitted or accepted is corrected by it – unless
-    /// the latest has the same content, which is returned as it is, as is one only prepared with the same content.
+    /// the latest has the same content, which is returned as it is, as is one only prepared with the same content. One
+    /// whose own entries are dated too far ahead is left where it is, and another prepared
+    /// ([`Workspace::filing_warning`] names it).
     pub fn prepare_filing(
         &mut self,
         books: &BooksId,
@@ -152,24 +163,26 @@ impl Workspace {
         from: Date,
         to: Date,
     ) -> Result<Filing, AppError> {
-        self.nothing_held_back(books, "no filing can be prepared now")?;
         let (kind, content, jurisdiction) = self.derive(books, owner, report, from, to)?;
-        let earlier = self.filings(books)?.into_iter().filter(|item| {
+        let mut earlier = self.filings(books)?;
+        earlier.retain(|item| {
             let f = &item.filing;
             f.filer == *owner && f.kind == kind && f.from == from && f.to == to
         });
-        let mut latest = None;
-        for item in earlier {
-            match item.state {
-                FilingState::Prepared if item.filing.content == [content.clone()] => return Ok(item.filing),
-                FilingState::Submitted | FilingState::Accepted => latest = Some(item.filing),
-                _ => {}
-            }
-        }
-        if let Some(filed) = latest.as_ref().filter(|filed| filed.content == [content.clone()]) {
+        let filed = standing(earlier.iter()).map(|item| item.filing.clone());
+        if let Some(filed) = filed.as_ref().filter(|filed| filed.content == [content.clone()]) {
             return Ok(filed.clone());
         }
-        let corrects = latest.map(|filed| filed.id);
+        let corrects = filed.map(|filed| filed.id);
+        let waiting = earlier.into_iter().find(|item| {
+            item.state == FilingState::Prepared
+                && !item.held_back
+                && item.filing.corrects == corrects
+                && item.filing.content == [content.clone()]
+        });
+        if let Some(item) = waiting {
+            return Ok(item.filing);
+        }
         let filing = Filing {
             id: new_id(),
             kind,
@@ -186,17 +199,35 @@ impl Workspace {
     }
 
     /// Submits a prepared filing through the adapter of its country and records the answer – unless `test`: a test
-    /// submission the authority does not process, which changes nothing in the books.
+    /// submission the authority does not process, which changes nothing in the books. Refused while
+    /// [`Workspace::filing_warning`] has something to show: see [`Workspace::submit_confirmed`].
     pub fn submit_filing(
         &mut self,
         books: &BooksId,
         filing: &FilingId,
         test: bool,
     ) -> Result<SubmissionStatus, AppError> {
-        if !test {
-            // Before it is sent: its state could not be recorded afterwards.
-            self.nothing_held_back(books, "the filing cannot be submitted now")?;
-        }
+        self.submit(books, filing, test, None)
+    }
+
+    /// Submits a prepared filing although entries of the books are dated too far ahead: `code` is that of the warning a
+    /// person was shown and confirmed ([`FilingWarning::code`](crate::FilingWarning::code)). Who did is kept on this device.
+    pub fn submit_confirmed(
+        &mut self,
+        books: &BooksId,
+        filing: &FilingId,
+        code: &str,
+    ) -> Result<SubmissionStatus, AppError> {
+        self.submit(books, filing, false, Some(code))
+    }
+
+    fn submit(
+        &mut self,
+        books: &BooksId,
+        filing: &FilingId,
+        test: bool,
+        code: Option<&str>,
+    ) -> Result<SubmissionStatus, AppError> {
         let item = self.filing_item(books, filing)?;
         if !matches!(item.state, FilingState::Prepared | FilingState::Rejected) {
             return Err(AppError::Adapter(format!("filing {filing} is submitted already")));
@@ -206,15 +237,39 @@ impl Workspace {
                 "the books changed since filing {filing} was prepared; prepare it again"
             )));
         }
+        let country = item.filing.jurisdiction;
+        let mut confirmed = None;
+        if !test {
+            if item.held_back {
+                // Before it is sent: that it was could not be recorded afterwards.
+                self.nothing_held_back(books, "this filing cannot be submitted; prepare it again")?;
+            }
+            let all = self.filings(books)?;
+            let others = all.iter().filter(|other| other.filing.id != *filing && alike(&other.filing, &item.filing));
+            if let Some(filed) = standing(others)
+                && item.filing.corrects.as_ref() != Some(&filed.filing.id)
+            {
+                return Err(AppError::Adapter(format!(
+                    "filing {} of the same period is submitted already; prepare it again",
+                    filed.filing.id
+                )));
+            }
+            confirmed = self.confirmed(books, filing, code)?;
+        }
         let (organisations, persons) = self.get(books)?.events().parties();
         let filer = match (organisations.get(&item.filing.filer), persons.get(&item.filing.filer)) {
             (Some(organisation), _) => Filer::Organisation((*organisation).clone()),
             (None, Some(person)) => Filer::Person((*person).clone()),
             (None, None) => return Err(AppError::NotConfigured { owner: item.filing.filer.clone(), date: today() }),
         };
-        let country = item.filing.jurisdiction;
         let submission = Submission::new(item.filing, filer, test).map_err(|e| AppError::Adapter(e.to_string()))?;
         let body = to_root(&submission).map_err(|e| AppError::Adapter(e.to_string()))?;
+        if let Some(warning) = confirmed {
+            if self.adapter_setting(country)?.is_none() {
+                return Err(AppError::Adapter(format!("no adapter set for {country}")));
+            }
+            self.keep_confirmation(books, &warning)?;
+        }
         let status = self.ask_adapter(country, filing, Some(body))?;
         if !test {
             self.record_status(books, &status)?;

@@ -33,7 +33,8 @@ terminal, the web app, the command line and the API.
   stream (`Carried`: where the books and originals are, imported events). `folder.rs` the files, the key
   and the way from 0.3, `sharing.rs` relay, invitations, rights; what is written is sent when synchronising
   (`Streams::sending_at_sync`). `ahead.rs`: entries a space holds back for their time count all the same (`StreamLog::all`);
-  a clock follows `shown` alone, one per books; `spezado-service/src/ahead.rs` says what is refused meanwhile.
+  a clock follows `shown` alone, one per books; `spezado-service/src/ahead.rs` says what is refused meanwhile,
+  `confirm.rs` what a filing needs before it goes out.
   Tests make workspaces with `KeyPlace::Workspace` – never the key store of the machine – and take
   kernoid's relay in memory (`kernoid_relay::testing`, a development dependency only).
 - `spezado-receipts` – the archive of receipts on `aktujo-service`: a space per books, reading (OCR), what a text says as a receipt,

@@ -328,15 +328,7 @@ async fn books(State(api): State<Api>) -> Result<Json<Vec<dto::BooksSummary>>, A
                 owner_name: name,
                 chart,
                 rights: rights.flatten().copied().map(crate::server::rights_text),
-                held_back: workspace
-                    .held_back(id)?
-                    .into_iter()
-                    .map(|held| dto::HeldBack {
-                        name: held.name,
-                        events: held.events,
-                        until: held.until.map(|day| day.to_string()),
-                    })
-                    .collect(),
+                held_back: workspace.held_back(id)?.into_iter().map(Into::into).collect(),
             });
         }
         Ok(Json(list))

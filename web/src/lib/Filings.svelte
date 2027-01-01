@@ -15,6 +15,8 @@
   let answer = $state<{ filing: string; text: string } | null>(null);
   let failure = $state<string | null>(null);
   let busy = $state(false);
+  /** The warnings confirmed, by the code that stands for each: another warning is confirmed anew. */
+  let confirmed = $state<Record<string, boolean>>({});
 
   $effect(() => {
     const [books, lang] = [app.books, app.lang];
@@ -47,12 +49,12 @@
     [busy, failure, answer] = [true, null, null];
     const result = await api.POST("/api/v1/books/{books}/filings/{filing}/submit", {
       params: { path: { books: app.books, filing: filing.id } },
-      body: { test },
+      body: { test, confirmed: !test && filing.warning && confirmed[filing.warning.code] ? filing.warning.code : null },
     });
     busy = false;
+    if (!test) [confirmed, app.version] = [{}, app.version + 1];
     if (!result.data) return void (failure = problem(result.error, result.response));
     answer = { filing: filing.id, text: describe(result.data) };
-    if (!test) app.version++;
   }
 
   async function refresh(filing: Schemas["FilingView"]) {
@@ -105,6 +107,11 @@
         {#if filing.corrects}<span class="muted"> · {t("correction")}</span>{/if}
         {#if filing.outdated}<span class="error"> · {t("outdated")}</span>{/if}
         {#if filing.documents.length > 0}<span class="muted"> · {t("documents")}: {filing.documents.length}</span>{/if}
+        {#if filing.held_back}<span class="error"> · {t("filingAhead")}</span>{/if}
+        {#if filing.held_back && (filing.state === "prepared" || filing.state === "rejected")}<p>{t("filingAheadHelp")}</p>{/if}
+        {#each filing.confirmations as given}
+          <p class="muted">{t("filingConfirmed")}: {given.by}, {new Date(given.at).toLocaleString(app.lang)}</p>
+        {/each}
         {#if open === filing.id}
           <table>
             <tbody>
@@ -114,10 +121,24 @@
             </tbody>
           </table>
         {/if}
+        {#if filing.warning}
+          <div class="warning" role="note">
+            <p><strong>{t("filingWarning")}</strong></p>
+            <ul>
+              {#each filing.warning.held_back as held (held.name + held.until + held.events)}
+                <li>{held.name}: {held.events} {held.events === 1 ? t("heldBackEntry") : t("heldBackEntries")}, {held.until ? `${t("heldBackUntil")} ${date(held.until, app.lang)}` : t("heldBackNever")}</li>
+              {/each}
+            </ul>
+            {#each filing.warning.maybe_sent as sent (sent.filing)}
+              <p class="error"><strong>{t("maybeSent")} {sent.by} ({sent.filing})</strong></p>
+            {/each}
+            <label class="confirm"><input type="checkbox" bind:checked={confirmed[filing.warning.code]} /> {t("filingConfirm")}</label>
+          </div>
+        {/if}
         <div class="row-actions">
           {#if filing.state === "prepared" || filing.state === "rejected"}
             <button class="quiet" disabled={busy || !adapter?.url} onclick={() => submit(filing, true)}>{t("submitTest")}</button>
-            <button disabled={busy || !adapter?.url || filing.outdated} onclick={() => submit(filing, false)}>{t("submit")}</button>
+            <button disabled={busy || !adapter?.url || filing.outdated || filing.held_back || (!!filing.warning && !confirmed[filing.warning.code])} onclick={() => submit(filing, false)}>{t("submit")}</button>
           {:else if filing.state === "submitted"}
             <button class="quiet" disabled={busy} onclick={() => refresh(filing)}>{t("askState")}</button>
           {/if}
@@ -129,5 +150,8 @@
 {/if}
 
 <style>
+  .warning { border-left: 4px solid var(--error); padding: 0 1rem; margin: 0.75rem 0; }
+  .row-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .confirm { display: flex; gap: 0.5rem; align-items: baseline; }
   .filings { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
 </style>

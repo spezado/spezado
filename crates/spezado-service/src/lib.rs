@@ -27,6 +27,7 @@ use spezado_store::{Ahead, Loaded, Store, StoreError};
 mod ahead;
 mod assets;
 mod bank;
+mod confirm;
 mod contacts;
 mod filing;
 mod income;
@@ -45,6 +46,7 @@ mod workflows;
 
 pub use assets::{AssetItem, NewAsset};
 pub use bank::{ImportedStatements, OpenEntry, Source, Suggestion};
+pub use confirm::{Confirmation, FilingWarning, MaybeSent};
 pub use contacts::{ContactCard, ContactPerson, ContactSuggestion};
 pub use filing::FilingItem;
 pub use income::{IncomeFacts, ProfitFacts};
@@ -173,6 +175,9 @@ pub enum AppError {
         /// The entries, by device.
         by: Box<[HeldBack]>,
     },
+    /// A filing is submitted once what is dated too far ahead was shown and confirmed ([`FilingWarning::code`]).
+    #[error("{0}. The filing is submitted only if you confirm this: {code}", code = .0.code())]
+    Unconfirmed(Box<FilingWarning>),
     /// The archive of receipts failed.
     #[error("{0}")]
     Receipts(String),

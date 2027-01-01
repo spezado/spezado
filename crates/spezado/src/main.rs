@@ -571,6 +571,9 @@ kernoid_runtime::commands! {
             /// A test submission the authority does not process; nothing is recorded.
             #[arg(long)]
             test: bool,
+            /// Submits although entries are dated more than a day ahead: the code shown with the warning.
+            #[arg(long)]
+            confirm: Option<String>,
         },
         /// Asks the adapter where a submitted filing stands.
         Refresh {
@@ -1242,7 +1245,11 @@ fn filing(workspace: &mut Workspace, books: &BooksId, action: FilingAction) -> R
                 let filing = &item.filing;
                 let report = filing.content.first().map_or("", |c| c.report.as_str());
                 let outdated = if item.outdated { ", outdated" } else { "" };
-                println!("{} {report:<10} {} – {} {:?}{outdated}", filing.id, filing.from, filing.to, item.state);
+                let held = if item.held_back { ", dated ahead" } else { "" };
+                println!("{} {report:<10} {} – {} {:?}{outdated}{held}", filing.id, filing.from, filing.to, item.state);
+                for given in workspace.confirmations(books, &filing.id)? {
+                    println!("    sending confirmed by {} at {}: {}", given.by, given.at, given.shown);
+                }
             }
             return Ok(());
         }
@@ -1253,6 +1260,13 @@ fn filing(workspace: &mut Workspace, books: &BooksId, action: FilingAction) -> R
             if let Some(corrects) = &filing.corrects {
                 println!("corrects {corrects}");
             }
+            for sent in workspace.filing_warning(books, &filing.id)?.into_iter().flat_map(|warning| warning.maybe_sent)
+            {
+                eprintln!(
+                    "filing {} of the same period, prepared by {}, may have been submitted already",
+                    sent.filing, sent.by
+                );
+            }
             for content in &filing.content {
                 for (field, amount) in &content.fields {
                     println!("{field:>12} {:>16}", format_amount(amount));
@@ -1260,7 +1274,16 @@ fn filing(workspace: &mut Workspace, books: &BooksId, action: FilingAction) -> R
             }
             return Ok(());
         }
-        FilingAction::Submit { filing, test } => workspace.submit_filing(books, &filing, test)?,
+        FilingAction::Submit { filing, test: false, confirm: Some(code) } => {
+            workspace.submit_confirmed(books, &filing, code.trim())?
+        }
+        FilingAction::Submit { filing, test, .. } => match workspace.submit_filing(books, &filing, test) {
+            Err(AppError::Unconfirmed(warning)) => bail!(
+                "not submitted: {warning}.\nIf the filing is to go out all the same: spezado filing submit {filing} --confirm {}",
+                warning.code()
+            ),
+            answer => answer?,
+        },
         FilingAction::Refresh { filing } => workspace.refresh_filing(books, &filing)?,
     };
     println!("{:?}", status.state);
@@ -1404,8 +1427,8 @@ fn choose_books(workspace: &Workspace, books: Option<BooksId>) -> Result<BooksId
 fn warn_of_held_back(workspace: &Workspace, books: &BooksId) -> Result<()> {
     for held in workspace.held_back(books)? {
         eprintln!(
-            "{books}: entries are dated more than a day ahead: {held}. They count. Until then, the books take no closing \
-             and no filing. Set the clock of that device right, and update spezado on every device."
+            "{books}: entries are dated more than a day ahead: {held}. They count. Until then, the books take no closing, \
+             and a filing goes out only when confirmed. Set the clock of that device right, and update spezado on every device."
         );
     }
     Ok(())

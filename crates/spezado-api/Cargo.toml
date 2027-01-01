@@ -45,4 +45,6 @@ kernoid-embed.workspace = true
 aws-lc-rs = { version = "1.19.0", features = ["ring-io"] }
 http-body-util = "0.1.5"
 kernoid-codec = { workspace = true, features = ["base64"] }
+kernoid-relay.workspace = true
+spezado-store.workspace = true
 tower = { version = "0.5.3", features = ["util"] }

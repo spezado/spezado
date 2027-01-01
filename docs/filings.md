@@ -49,10 +49,24 @@ in the books. A real one moves the filing on: *submitted*, then *accepted* or *r
 What it returns – a protocol of the transfer, a notice – becomes a document of the books, with its original. A
 rejected filing is submitted again, or corrected.
 
+### While entries are dated ahead
+
+Entries of synchronised books can be dated more than a day ahead, when the clock of a device was wrong
+([Synchronisation](sync.md)). The figures of a filing count them. Before it is submitted – other than as a test – spezado shows
+which device wrote them, how many there are and up to when they are dated, and sends the filing only once you confirm
+that: for every filing anew, and again if anything of it changed meanwhile. Who confirmed, when, and what was shown
+is kept on that device, before the filing is sent, and listed with the filing.
+
+A filing that is dated ahead itself cannot be submitted, as nothing new could be recorded about it. Prepare it again: the
+new one names the first and the device it comes from. **Look there first whether it was submitted already** –
+spezado cannot know, and it would go out twice.
+
+**OPEN:** the confirmation is not part of the books, and other devices do not see it; librotenado has no place for it yet.
+
 | | Terminal | Web app | Command line |
 |---|---|---|---|
 | prepare | `p` on a report's figures | *Prepare as a filing* on a report | `spezado filing prepare de-ustva --from … --to …` |
 | list | the filings after the reports | *Filings* under the reports | `spezado filing` |
-| submit | `↵` on a filing: a test or for real | *Submit as a test*, *Submit* | `spezado filing submit <id> [--test]` |
+| submit | `↵` on a filing: a test or for real | *Submit as a test*, *Submit* | `spezado filing submit <id> [--test] [--confirm <code>]` |
 | ask where it stands | `↵` on a submitted filing | *Ask where it stands* | `spezado filing refresh <id>` |
 | set the adapter | – | *Filings*, *change* | `SPEZADO_ADAPTER_TOKEN=… spezado adapter DE <url>` |

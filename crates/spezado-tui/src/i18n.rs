@@ -165,8 +165,8 @@ texts! {
     Synchronised => "Synchronised", "Synchronisiert";
     DatedAhead => "entries dated ahead", "Einträge mit Datum in der Zukunft";
     After9999 => "after the year 9999", "nach dem Jahr 9999";
-    DatedAheadHelp => "They count. Until then: no closing, no filing. Set that device's clock right; update spezado everywhere.",
-        "Sie zählen mit. Bis dahin: kein Abschluss, keine Meldung. Uhr des Geräts richtig stellen, spezado überall aktualisieren.";
+    DatedAheadHelp => "They count. Until then: no closing, filings only when confirmed. Set that clock right; update spezado everywhere.",
+        "Sie zählen mit. Bis dahin: kein Abschluss, Meldungen nur mit Bestätigung. Uhr dort richtig stellen, spezado überall aktualisieren.";
     Added => "added", "hinzugefügt";
     SyncStart => "Set up synchronisation", "Synchronisation einrichten";
     SyncHelp => "Through a relay the books reach your other devices – end-to-end encrypted", "Über ein Relay kommen die Bücher auf deine anderen Geräte – Ende-zu-Ende verschlüsselt";
@@ -322,6 +322,11 @@ texts! {
     FilingRejected => "rejected", "abgelehnt";
     Correction => "correction", "Berichtigung";
     Outdated => "outdated – prepare it again", "veraltet – neu vorbereiten";
+    FilingAhead => "dated ahead – if not submitted, prepare it again", "in der Zukunft datiert – falls nicht eingereicht, neu vorbereiten";
+    MaybeSent => "May have been submitted already – ask there first! Same period, prepared by", "Vielleicht schon eingereicht – dort erst nachsehen! Gleicher Zeitraum, von";
+    SendAnyway => "Send anyway", "Trotzdem senden";
+    YesConfirmed => "yes, I have read the above", "ja, ich habe das oben gelesen";
+    NotConfirmed => "not sent: confirm the entries dated ahead first", "nicht gesendet: erst die Einträge in der Zukunft bestätigen";
     SubmitFiling => "Submit filing", "Meldung senden";
     Submission => "Submission", "Übermittlung";
     AsTest => "as a test (the authority does not process it)", "als Test (die Behörde verarbeitet sie nicht)";

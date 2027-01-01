@@ -852,7 +852,19 @@ impl App<'_> {
                     (self.t(Text::AsTest).to_owned(), "test".to_owned()),
                     (self.t(Text::ForReal).to_owned(), "real".to_owned()),
                 ];
-                let form = Form::new(Text::SubmitFiling, vec![Field::choice(Text::Submission, options, 0)]);
+                let mut form = Form::new(Text::SubmitFiling, vec![Field::choice(Text::Submission, options, 0)]);
+                match self.workspace.filing_warning(&books, &item.filing.id) {
+                    Ok(Some(warning)) if !item.held_back => {
+                        form.note = self.warning_lines(&warning);
+                        let confirm = vec![
+                            (self.t(Text::No).to_owned(), String::new()),
+                            (self.t(Text::YesConfirmed).to_owned(), warning.code()),
+                        ];
+                        form.fields.push(Field::choice(Text::SendAnyway, confirm, 0));
+                    }
+                    Ok(_) => {}
+                    Err(error) => return self.fail(error.to_string()),
+                }
                 self.mode = Mode::Form(Purpose::Submit(item.filing.id.clone()), form);
             }
             FilingState::Submitted => match self.workspace.refresh_filing(&books, &item.filing.id) {
@@ -865,6 +877,24 @@ impl App<'_> {
             },
             FilingState::Accepted => {}
         }
+    }
+
+    /// What to read before a filing is sent although entries are dated too far ahead.
+    fn warning_lines(&self, warning: &spezado_service::FilingWarning) -> Vec<String> {
+        let mut lines: Vec<String> = warning
+            .held_back
+            .iter()
+            .map(|held| {
+                let until = held.until.map_or_else(|| self.t(Text::After9999).to_owned(), |day| self.lang.date(day));
+                format!("{} {}:", held.events, self.t(Text::DatedAhead)) + &format!(" {} {until}", held.name)
+            })
+            .collect();
+        for sent in &warning.maybe_sent {
+            lines.push(self.t(Text::MaybeSent).to_owned());
+            lines.push(format!("  {} ({})", sent.by, sent.filing));
+        }
+        lines.push(String::new());
+        lines
     }
 
     /// What an adapter answered, in words.
@@ -1372,7 +1402,13 @@ impl App<'_> {
             Purpose::Submit(filing) => {
                 let books = self.books.clone().ok_or("no books")?;
                 let test = form.field(Text::Submission).get() == "test";
-                let status = self.workspace.submit_filing(&books, filing, test).map_err(|e| e.to_string())?;
+                let code = form.fields.iter().find(|field| field.label == Text::SendAnyway).map(Field::get);
+                let status = match code {
+                    Some("") if !test => return Err(self.t(Text::NotConfirmed).into()),
+                    Some(code) if !test => self.workspace.submit_confirmed(&books, filing, code),
+                    _ => self.workspace.submit_filing(&books, filing, test),
+                }
+                .map_err(|e| e.to_string())?;
                 let answer = self.answer(&status, test);
                 self.say(answer);
                 Ok(())

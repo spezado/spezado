@@ -86,7 +86,7 @@ time. It counts in every sum, every report and for the next invoice number, as a
 says so on every page and with every command: which device, how many entries, up to which day. Meanwhile
 
 - **no period can be closed** – the closing would stand before entries it was decided on;
-- **no filing can be prepared or submitted**, other than as a test; the figures can be read;
+- **a filing goes out only when you confirm it** ([Filings](filings.md)): its figures count these entries;
 - **what such an entry is about cannot be changed** – the details of a customer, a document, a fixed asset –, as the later
   entry would overrule the change. Bookings and reversals go on.
 

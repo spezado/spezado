@@ -67,7 +67,15 @@ fn state(state: FilingState) -> &'static str {
     }
 }
 
-fn view(item: FilingItem, names: Option<&Names>) -> dto::FilingView {
+fn view(
+    workspace: &Workspace,
+    books: &BooksId,
+    item: FilingItem,
+    names: Option<&Names>,
+) -> Result<dto::FilingView, ApiError> {
+    let open = !item.held_back && matches!(item.state, FilingState::Prepared | FilingState::Rejected);
+    let warning = if open { workspace.filing_warning(books, &item.filing.id)? } else { None };
+    let confirmations = workspace.confirmations(books, &item.filing.id)?;
     let filing = item.filing;
     let content = filing.content.first();
     let fields = content
@@ -83,7 +91,7 @@ fn view(item: FilingItem, names: Option<&Names>) -> dto::FilingView {
                 .collect()
         })
         .unwrap_or_default();
-    dto::FilingView {
+    Ok(dto::FilingView {
         id: filing.id.to_string(),
         kind: kind(filing.kind).into(),
         report: content.map(|c| c.report.clone()).unwrap_or_default(),
@@ -94,7 +102,21 @@ fn view(item: FilingItem, names: Option<&Names>) -> dto::FilingView {
         corrects: filing.corrects.map(|id| id.to_string()),
         documents: item.documents.iter().map(ToString::to_string).collect(),
         fields,
-    }
+        held_back: item.held_back,
+        warning: warning.map(|warning| dto::FilingWarning {
+            code: warning.code(),
+            held_back: warning.held_back.into_iter().map(Into::into).collect(),
+            maybe_sent: warning
+                .maybe_sent
+                .into_iter()
+                .map(|sent| dto::MaybeSent { filing: sent.filing.to_string(), by: sent.by })
+                .collect(),
+        }),
+        confirmations: confirmations
+            .into_iter()
+            .map(|given| dto::Confirmation { by: given.by, at: given.at, shown: given.shown })
+            .collect(),
+    })
 }
 
 fn submission_view(status: librotenado::SubmissionStatus, test: bool) -> dto::SubmissionView {
@@ -121,8 +143,10 @@ pub(crate) async fn filings(
 ) -> Result<Json<Vec<dto::FilingView>>, ApiError> {
     api.run(move |workspace| {
         let names = Names::v0_1(query.lang.as_deref().unwrap_or("de"));
-        let items = workspace.filings(&books_id(&books)?)?;
-        Ok(Json(items.into_iter().map(|item| view(item, names.as_ref())).collect()))
+        let books = books_id(&books)?;
+        let items = workspace.filings(&books)?;
+        let views = items.into_iter().map(|item| view(workspace, &books, item, names.as_ref()));
+        Ok(Json(views.collect::<Result<_, _>>()?))
     })
     .await
 }
@@ -148,7 +172,7 @@ pub(crate) async fn prepare(
             let filing = workspace.prepare_filing(&books, &owner, &request.report, from, to)?;
             let item = workspace.filings(&books)?.into_iter().find(|item| item.filing.id == filing.id);
             let item = item.ok_or_else(|| ApiError::not_found("the filing just prepared"))?;
-            Ok(view(item, Names::v0_1(query.lang.as_deref().unwrap_or("de")).as_ref()))
+            view(workspace, &books, item, Names::v0_1(query.lang.as_deref().unwrap_or("de")).as_ref())
         })
         .await?;
     api.changed(&changed);
@@ -156,10 +180,10 @@ pub(crate) async fn prepare(
 }
 
 /// Submits a prepared filing through the adapter of its country. A test submission is not processed by the
-/// authority and changes nothing in the books.
+/// authority and changes nothing in the books. A filing with a `warning` is submitted only with its code: 409 otherwise.
 #[utoipa::path(post, path = "/api/v1/books/{books}/filings/{filing}/submit",
     params(("books" = String, Path), ("filing" = String, Path)), request_body = dto::Submit,
-    responses((status = 200, body = dto::SubmissionView), (status = 422, body = dto::Problem)))]
+    responses((status = 200, body = dto::SubmissionView), (status = 409, body = dto::Problem), (status = 422, body = dto::Problem)))]
 pub(crate) async fn submit(
     State(api): State<Api>,
     Path((books, filing)): Path<(String, String)>,
@@ -167,7 +191,13 @@ pub(crate) async fn submit(
 ) -> Result<Json<dto::SubmissionView>, ApiError> {
     let changed = books.clone();
     let status = api
-        .run(move |workspace| Ok(workspace.submit_filing(&books_id(&books)?, &filing_id(&filing)?, request.test)?))
+        .run(move |workspace| {
+            let (books, filing) = (books_id(&books)?, filing_id(&filing)?);
+            Ok(match &request.confirmed {
+                Some(code) if !request.test => workspace.submit_confirmed(&books, &filing, code)?,
+                _ => workspace.submit_filing(&books, &filing, request.test)?,
+            })
+        })
         .await?;
     if !request.test {
         api.changed(&changed);

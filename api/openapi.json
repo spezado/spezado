@@ -1739,7 +1739,7 @@
         "tags": [
           "crate::filings"
         ],
-        "summary": "Submits a prepared filing through the adapter of its country. A test submission is not processed by the\nauthority and changes nothing in the books.",
+        "summary": "Submits a prepared filing through the adapter of its country. A test submission is not processed by the\nauthority and changes nothing in the books. A filing with a `warning` is submitted only with its code: 409 otherwise.",
         "operationId": "submit",
         "parameters": [
           {
@@ -1775,6 +1775,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SubmissionView"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -4025,7 +4034,7 @@
             "items": {
               "$ref": "#/components/schemas/HeldBack"
             },
-            "description": "Entries dated more than a day ahead, by device: they count, and until their time has come the books take no closing\nand no filing. Show it. Empty nearly always."
+            "description": "Entries dated more than a day ahead, by device: they count, and until their time has come the books take no closing,\nand a filing is submitted only when confirmed. Show it. Empty nearly always."
           },
           "id": {
             "type": "string",
@@ -4064,6 +4073,29 @@
           "to": {
             "type": "string",
             "description": "The last day closed, `YYYY-MM-DD`."
+          }
+        }
+      },
+      "Confirmation": {
+        "type": "object",
+        "description": "A confirmation that a filing be submitted in spite of a warning.",
+        "required": [
+          "by",
+          "at",
+          "shown"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "When, UTC: `2026-04-10T08:15:00Z`."
+          },
+          "by": {
+            "type": "string",
+            "description": "Who: the person signed in, or the device."
+          },
+          "shown": {
+            "type": "string",
+            "description": "What was shown, in English."
           }
         }
       },
@@ -4614,6 +4646,13 @@
           "fields"
         ],
         "properties": {
+          "confirmations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Confirmation"
+            },
+            "description": "The confirmations given on this device; the filing was sent after each, even if its answer never arrived."
+          },
           "corrects": {
             "type": [
               "string",
@@ -4639,6 +4678,10 @@
             "type": "string",
             "description": "The first day of its period."
           },
+          "held_back": {
+            "type": "boolean",
+            "description": "An entry about this filing is dated more than a day ahead: one not submitted is prepared again, as another."
+          },
           "id": {
             "type": "string",
             "description": "Its identity."
@@ -4662,6 +4705,46 @@
           "to": {
             "type": "string",
             "description": "The last day of its period."
+          },
+          "warning": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FilingWarning",
+                "description": "What a person has to be shown and to confirm before it is submitted; none nearly always."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "FilingWarning": {
+        "type": "object",
+        "description": "What to show before a filing is submitted although entries are dated more than a day ahead.",
+        "required": [
+          "code",
+          "held_back",
+          "maybe_sent"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stands for exactly this warning; who confirms it sends it as `confirmed`."
+          },
+          "held_back": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeldBack"
+            },
+            "description": "The entries, by device."
+          },
+          "maybe_sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaybeSent"
+            },
+            "description": "Filings of the same kind and period that may have been submitted already."
           }
         }
       },
@@ -5119,6 +5202,24 @@
           "text": {
             "type": "string",
             "description": "What it is about."
+          }
+        }
+      },
+      "MaybeSent": {
+        "type": "object",
+        "description": "A filing of which it is not certain whether it was submitted.",
+        "required": [
+          "filing",
+          "by"
+        ],
+        "properties": {
+          "by": {
+            "type": "string",
+            "description": "What people call the device that prepared it."
+          },
+          "filing": {
+            "type": "string",
+            "description": "Its identity."
           }
         }
       },
@@ -6534,6 +6635,13 @@
         "type": "object",
         "description": "Submitting a prepared filing.",
         "properties": {
+          "confirmed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The `code` of the filing's `warning`, once a person was shown it and confirmed; without it, or if the warning is\nanother by now, the answer is 409."
+          },
           "test": {
             "type": "boolean",
             "description": "A test submission the authority does not process; nothing is recorded."

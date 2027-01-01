@@ -1324,7 +1324,7 @@ filing submit sha256:abababababababababababababababababababababababababababababa
 filing submit --dir /tmp/x sha256:abababababababababababababababababababababababababababababababab	exit 2
 filing submit sha256:abababababababababababababababababababababababababababababababab --dir	exit 2
 filing submit -- sha256:abababababababababababababababababababababababababababababababab	exit 2
-filing submit 0198c5d2-7a10-7c3e-8f4b-0123456789ab	Cli { dir: None, books: None, command: Filing { action: Submit { filing: FilingId("0198c5d2-7a10-7c3e-8f4b-0123456789ab"), test: false } } }
+filing submit 0198c5d2-7a10-7c3e-8f4b-0123456789ab	Cli { dir: None, books: None, command: Filing { action: Submit { filing: FilingId("0198c5d2-7a10-7c3e-8f4b-0123456789ab"), test: false, confirm: None } } }
 filing submit ?	exit 2
 filing submit sha256:abababababababababababababababababababababababababababababababab --test	exit 2
 filing submit sha256:abababababababababababababababababababababababababababababababab --test --test	exit 2

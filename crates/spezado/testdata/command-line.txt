@@ -143,6 +143,7 @@ filing prepare
 filing submit
   <filing> required
   --test switch
+  --confirm
 filing refresh
   <filing> required
 adapter

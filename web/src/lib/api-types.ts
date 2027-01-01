@@ -519,7 +519,7 @@ export interface paths {
         put?: never;
         /**
          * Submits a prepared filing through the adapter of its country. A test submission is not processed by the
-         *     authority and changes nothing in the books.
+         *     authority and changes nothing in the books. A filing with a `warning` is submitted only with its code: 409 otherwise.
          */
         post: operations["submit"];
         delete?: never;
@@ -1253,8 +1253,8 @@ export interface components {
             /** @description The national chart of accounts: `"de-skr03"`. */
             chart?: string | null;
             /**
-             * @description Entries dated more than a day ahead, by device: they count, and until their time has come the books take no closing
-             *     and no filing. Show it. Empty nearly always.
+             * @description Entries dated more than a day ahead, by device: they count, and until their time has come the books take no closing,
+             *     and a filing is submitted only when confirmed. Show it. Empty nearly always.
              */
             held_back?: components["schemas"]["HeldBack"][];
             /** @description The identity of the books. */
@@ -1270,6 +1270,15 @@ export interface components {
         Close: {
             /** @description The last day closed, `YYYY-MM-DD`. */
             to: string;
+        };
+        /** @description A confirmation that a filing be submitted in spite of a warning. */
+        Confirmation: {
+            /** @description When, UTC: `2026-04-10T08:15:00Z`. */
+            at: string;
+            /** @description Who: the person signed in, or the device. */
+            by: string;
+            /** @description What was shown, in English. */
+            shown: string;
         };
         /** @description A customer or a supplier of the owner, or both. */
         Contact: {
@@ -1473,6 +1482,8 @@ export interface components {
         };
         /** @description A filing of the books and where it stands. */
         FilingView: {
+            /** @description The confirmations given on this device; the filing was sent after each, even if its answer never arrived. */
+            confirmations?: components["schemas"]["Confirmation"][];
             /** @description The filing it corrects. */
             corrects?: string | null;
             /** @description The documents of what the authority returned. */
@@ -1481,6 +1492,8 @@ export interface components {
             fields: components["schemas"]["Field"][];
             /** @description The first day of its period. */
             from: string;
+            /** @description An entry about this filing is dated more than a day ahead: one not submitted is prepared again, as another. */
+            held_back?: boolean;
             /** @description Its identity. */
             id: string;
             /** @description What it is: `vat_return`, `cash_basis_statement`, `annual_accounts`, `recapitulative_statement`. */
@@ -1493,6 +1506,16 @@ export interface components {
             state: string;
             /** @description The last day of its period. */
             to: string;
+            warning?: components["schemas"]["FilingWarning"] | null;
+        };
+        /** @description What to show before a filing is submitted although entries are dated more than a day ahead. */
+        FilingWarning: {
+            /** @description Stands for exactly this warning; who confirms it sends it as `confirmed`. */
+            code: string;
+            /** @description The entries, by device. */
+            held_back: components["schemas"]["HeldBack"][];
+            /** @description Filings of the same kind and period that may have been submitted already. */
+            maybe_sent: components["schemas"]["MaybeSent"][];
         };
         /** @description What one device dated more than a day ahead in a set of books. */
         HeldBack: {
@@ -1671,6 +1694,13 @@ export interface components {
             lines: components["schemas"]["Line"][];
             /** @description What it is about. */
             text: string;
+        };
+        /** @description A filing of which it is not certain whether it was submitted. */
+        MaybeSent: {
+            /** @description What people call the device that prepared it. */
+            by: string;
+            /** @description Its identity. */
+            filing: string;
         };
         /** @description A fixed asset to register. */
         NewAsset: {
@@ -2172,6 +2202,11 @@ export interface components {
         };
         /** @description Submitting a prepared filing. */
         Submit: {
+            /**
+             * @description The `code` of the filing's `warning`, once a person was shown it and confirmed; without it, or if the warning is
+             *     another by now, the answer is 409.
+             */
+            confirmed?: string | null;
             /** @description A test submission the authority does not process; nothing is recorded. */
             test?: boolean;
         };
@@ -3457,6 +3492,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubmissionView"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             422: {

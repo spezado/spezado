@@ -70,8 +70,8 @@ pub struct BooksSummary {
     pub chart: Option<String>,
     /// On a server, what the person signed in may do there: `read`, `write` or `manage`.
     pub rights: Option<String>,
-    /// Entries dated more than a day ahead, by device: they count, and until their time has come the books take no closing
-    /// and no filing. Show it. Empty nearly always.
+    /// Entries dated more than a day ahead, by device: they count, and until their time has come the books take no closing,
+    /// and a filing is submitted only when confirmed. Show it. Empty nearly always.
     #[serde(default)]
     pub held_back: Vec<HeldBack>,
 }
@@ -85,6 +85,12 @@ pub struct HeldBack {
     pub events: usize,
     /// The day the last of them is dated; none if that is after the year 9999.
     pub until: Option<String>,
+}
+
+impl From<spezado_service::HeldBack> for HeldBack {
+    fn from(held: spezado_service::HeldBack) -> Self {
+        HeldBack { name: held.name, events: held.events, until: held.until.map(|day| day.to_string()) }
+    }
 }
 
 /// Whether people sign in here, and who has.
@@ -1282,6 +1288,45 @@ pub struct FilingView {
     pub documents: Vec<String>,
     /// Its fields with an amount.
     pub fields: Vec<Field>,
+    /// An entry about this filing is dated more than a day ahead: one not submitted is prepared again, as another.
+    #[serde(default)]
+    pub held_back: bool,
+    /// What a person has to be shown and to confirm before it is submitted; none nearly always.
+    pub warning: Option<FilingWarning>,
+    /// The confirmations given on this device; the filing was sent after each, even if its answer never arrived.
+    #[serde(default)]
+    pub confirmations: Vec<Confirmation>,
+}
+
+/// What to show before a filing is submitted although entries are dated more than a day ahead.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct FilingWarning {
+    /// Stands for exactly this warning; who confirms it sends it as `confirmed`.
+    pub code: String,
+    /// The entries, by device.
+    pub held_back: Vec<HeldBack>,
+    /// Filings of the same kind and period that may have been submitted already.
+    pub maybe_sent: Vec<MaybeSent>,
+}
+
+/// A filing of which it is not certain whether it was submitted.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct MaybeSent {
+    /// Its identity.
+    pub filing: String,
+    /// What people call the device that prepared it.
+    pub by: String,
+}
+
+/// A confirmation that a filing be submitted in spite of a warning.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct Confirmation {
+    /// Who: the person signed in, or the device.
+    pub by: String,
+    /// When, UTC: `2026-04-10T08:15:00Z`.
+    pub at: String,
+    /// What was shown, in English.
+    pub shown: String,
 }
 
 /// Preparing the filing of a report.
@@ -1301,6 +1346,10 @@ pub struct Submit {
     /// A test submission the authority does not process; nothing is recorded.
     #[serde(default)]
     pub test: bool,
+    /// The `code` of the filing's `warning`, once a person was shown it and confirmed; without it, or if the warning is
+    /// another by now, the answer is 409.
+    #[serde(default)]
+    pub confirmed: Option<String>,
 }
 
 /// What the adapter answered.

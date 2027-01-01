@@ -93,6 +93,8 @@ pub struct Form {
     pub matches: Vec<usize>,
     /// The match selected.
     pub selected: usize,
+    /// What is to be read first, above the fields.
+    pub note: Vec<String>,
     /// A line of help below the fields.
     pub help: Option<Text>,
 }
@@ -103,7 +105,7 @@ const MATCHES: usize = 8;
 impl Form {
     /// A form of fields.
     pub fn new(title: Text, fields: Vec<Field>) -> Self {
-        Form { title, fields, focus: 0, matches: Vec::new(), selected: 0, help: None }
+        Form { title, fields, focus: 0, matches: Vec::new(), selected: 0, note: Vec::new(), help: None }
     }
 
     /// The field labelled `label`.

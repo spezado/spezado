@@ -706,8 +706,73 @@ fn entries_dated_ahead_are_told_of_on_every_tab() {
     for tab in Tab::ALL {
         app.tab = tab;
         let shown = screen(&app);
-        for text in ["3 Einträge mit Datum in der Zukunft: Phone 31.01.2028", "nach dem Jahr 9999", "keine Meldung"] {
+        for text in [
+            "3 Einträge mit Datum in der Zukunft: Phone 31.01.2028",
+            "nach dem Jahr 9999",
+            "Meldungen nur mit Bestätigung",
+        ] {
             assert!(shown.contains(text), "{text}: {shown}");
         }
     }
+}
+
+/// Writes an entry into books as if the clock of this device went a year fast, and synchronises them through a relay.
+fn one_entry_a_year_ahead(directory: &std::path::Path, books: &librotenado::BooksId) -> Workspace {
+    use librotenado::{Chart, Event, Hlc};
+    let mut store = spezado_store::Store::open(directory, spezado_service::KeyPlace::Workspace).unwrap();
+    let device = store.device().clone();
+    let mut set = spezado_core::Books::from_events(store.load(books).unwrap().events);
+    let person = serde_json::from_value(
+        serde_json::json!({"id": spezado_service::new_id::<librotenado::PartyId>().as_str(), "name": "Bob"}),
+    );
+    let payload = set.decide(spezado_core::Command::DescribePerson(person.unwrap()), &Chart::v0_1()).unwrap();
+    let (seq, prev) = set.events().chain_head(&device);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let time = Hlc { wall_ms: now + 365 * 24 * 60 * 60 * 1000, counter: 0, device };
+    let (hash, _) = set.insert(Event { time, seq, prev, payload });
+    store.append(&[(books.clone(), set.events().canonical(&hash).unwrap().to_vec())], None).unwrap();
+    drop(store);
+    let mut workspace = Workspace::open(directory).unwrap();
+    let relay = kernoid_relay::testing::start(spezado_store::DOMAIN.scheme);
+    workspace.start_sync(books, &relay, None, Some("Laptop")).unwrap();
+    workspace
+}
+
+#[test]
+fn a_filing_is_sent_only_after_confirming_what_is_dated_ahead() {
+    let scratch = Scratch::new("confirm");
+    let mut workspace =
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
+    let owner: librotenado::PartyId = spezado_service::new_id();
+    let person = serde_json::from_value(serde_json::json!({"id": owner.as_str(), "name": "Ada"})).unwrap();
+    let configuration = serde_json::from_value(serde_json::json!({
+        "owner": owner.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",
+        "accounting": "de-cash-basis", "vat": {"scheme": "de-regular", "basis": "cash", "period": "quarter"},
+    }))
+    .unwrap();
+    let books = workspace.set_up(spezado_service::Party::Person(person), configuration).unwrap();
+    drop(workspace);
+    let mut workspace = one_entry_a_year_ahead(&scratch.0, &books);
+    // Nobody listens there: what is confirmed gets as far as the adapter.
+    workspace.set_adapter("DE".parse().unwrap(), "http://127.0.0.1:9", "a-token").unwrap();
+    let (from, to) = ("2026-01-01".parse().unwrap(), "2026-03-31".parse().unwrap());
+    let filing = workspace.prepare_filing(&books, &owner, "de-ustva", from, to).unwrap();
+
+    let mut app = App::new(&mut workspace, Lang::De);
+    app.tab = Tab::Reports;
+    app.selected[Tab::Reports.index()] = app.view.reports.len();
+    press(&mut app, KeyCode::Enter);
+    let shown = screen(&app);
+    for text in ["1 Einträge mit Datum in der Zukunft: Laptop", "Trotzdem senden", "nein"] {
+        assert!(shown.contains(text), "{text}: {shown}");
+    }
+    press(&mut app, KeyCode::Right); // for real
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Enter); // but not confirmed
+    assert!(screen(&app).contains("nicht gesendet"), "{:?}", app.status);
+    assert!(app.workspace.confirmations(&books, &filing.id).unwrap().is_empty());
+    press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Enter);
+    assert!(screen(&app).contains("127.0.0.1:9"), "{:?}", app.status);
+    assert_eq!(app.workspace.confirmations(&books, &filing.id).unwrap().len(), 1, "kept before it was sent");
 }

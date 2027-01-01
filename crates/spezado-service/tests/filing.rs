@@ -146,6 +146,32 @@ fn sell(workspace: &mut Workspace, books: &BooksId, ada: &PartyId, gross: i128) 
     workspace.execute(books, spezado_core::Command::Book(booking)).unwrap();
 }
 
+/// Two devices prepared the same filing, each without knowing of the other: once one went out, the other does not.
+#[test]
+fn of_two_filings_for_one_period_one_is_submitted() {
+    let scratch = Scratch::new("two");
+    let (mut workspace, books, ada) = freelancer(&scratch);
+    sell(&mut workspace, &books, &ada, 11_900);
+    workspace.set_adapter("DE".parse().unwrap(), &adapter(), TOKEN).unwrap();
+    let (from, to) = ("2026-01-01".parse().unwrap(), "2026-03-31".parse().unwrap());
+    let first = workspace.prepare_filing(&books, &ada, "de-ustva", from, to).unwrap();
+    let second = {
+        let basis = workspace.get(&books).unwrap().events().state();
+        librotenado::Filing { id: new_id(), basis, ..first.clone() }
+    };
+    workspace.execute(&books, spezado_core::Command::PrepareFiling(second.clone())).unwrap();
+    workspace.submit_filing(&books, &second.id, false).unwrap();
+
+    let error = workspace.submit_filing(&books, &first.id, false).unwrap_err();
+    assert!(error.to_string().contains("of the same period is submitted already"), "{error}");
+    assert_eq!(workspace.prepare_filing(&books, &ada, "de-ustva", from, to).unwrap().id, second.id);
+    // What changed since goes out as a correction of the one submitted.
+    sell(&mut workspace, &books, &ada, 2_380);
+    let correction = workspace.prepare_filing(&books, &ada, "de-ustva", from, to).unwrap();
+    assert_eq!(correction.corrects, Some(second.id));
+    workspace.submit_filing(&books, &correction.id, false).unwrap();
+}
+
 #[test]
 fn a_vat_return_is_prepared_submitted_and_accepted() {
     let scratch = Scratch::new("vat");

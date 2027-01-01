@@ -468,6 +468,9 @@ fn draw_tab(frame: &mut Frame, app: &App, area: Rect, hits: &mut Hits) {
                 if item.outdated {
                     line.push_str(&format!(" · {}", t(Text::Outdated)));
                 }
+                if item.held_back {
+                    line.push_str(&format!(" · {}", t(Text::FilingAhead)));
+                }
                 ListItem::new(line).style(if item.outdated { Style::default() } else { dim() })
             }));
             let list = List::new(items).highlight_style(selected());
@@ -643,7 +646,9 @@ fn centred(area: Rect, width: u16, height: u16) -> Rect {
 /// The lines of a form, each with what clicking it means.
 fn form_lines<'a>(app: &App, form: &'a Form) -> Vec<(Line<'a>, Option<Target>)> {
     let t = |text| app.lang.t(text);
-    let mut lines = Vec::new();
+    let warning = Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD);
+    let mut lines: Vec<_> =
+        form.note.iter().map(|text| (Line::from(Span::styled(text.as_str(), warning)), None)).collect();
     for (i, field) in form.fields.iter().enumerate() {
         let focus = i == form.focus;
         let (value, target) = match &field.kind {

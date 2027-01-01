@@ -99,6 +99,7 @@ impl From<AppError> for ApiError {
             AppError::Command(CommandError::NotFounded) => StatusCode::NOT_FOUND,
             AppError::Store(_) | AppError::Write { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::FinTsNotRegistered | AppError::FinTsNotBuilt => StatusCode::NOT_IMPLEMENTED,
+            AppError::Unconfirmed(_) => StatusCode::CONFLICT,
             _ => StatusCode::UNPROCESSABLE_ENTITY,
         };
         ApiError(status, error.to_string())

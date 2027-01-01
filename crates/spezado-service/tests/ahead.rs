@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Entries dated far ahead in synchronised books: they count, no clock follows them, the books say so and take no closing and
-//! no filing meanwhile, and nothing is accepted that would have no effect.
+//! Entries dated far ahead in synchronised books: they count, no clock follows them, the books say so, take no closing
+//! meanwhile and a filing only when confirmed, and nothing is accepted that would have no effect.
 
 use std::{
     fs,
     path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use librotenado::{BooksId, Chart, Date, Document, Event, EventHash, Hlc, Money, PartyId, Payload, Person};
+use axum::{Router, http::StatusCode, routing::post};
+use librotenado::{
+    BooksId, Chart, Date, Document, Event, EventHash, Hlc, Money, PartyId, Payload, Person, Submission,
+    SubmissionState, SubmissionStatus, from_root, to_root,
+};
 use spezado_core::{Books, Command, Issue};
 use spezado_service::{AppError, KeyPlace, Party, Rights, SimpleEntry, Workspace, new_id};
 use spezado_store::{DOMAIN, Store};
@@ -206,17 +214,14 @@ fn no_clock_follows_it_and_booking_goes_on() {
 }
 
 #[test]
-fn closing_and_filing_wait() {
+fn closing_waits() {
     let Shared { mut laptop, mut phone, books, ada, .. } = shared("waits", YEAR);
-    let (from, to) = (day("2026-01-01"), day("2026-03-31"));
+    let to = day("2026-03-31");
     for workspace in [&mut laptop, &mut phone] {
         let close = Command::Close { owner: ada.clone(), to, software: Default::default() };
         let before = workspace.get(&books).unwrap().events().len();
         refused(workspace.execute(&books, close));
-        refused(workspace.prepare_filing(&books, &ada, "de-ustva", from, to));
-        refused(workspace.submit_filing(&books, &new_id(), false));
         assert_eq!(workspace.get(&books).unwrap().events().len(), before, "nothing was written");
-        assert!(workspace.report(&books, &ada, "de-ustva", from, to).is_ok(), "the figures are there to be read");
     }
 }
 
@@ -284,4 +289,123 @@ fn imported_events_dated_far_ahead_are_told_of_too() {
     assert_eq!(figures(&laptop, &books, &ada).0, 11_000);
     let close = Command::Close { owner: ada.clone(), to: day("2026-03-31"), software: Default::default() };
     refused(laptop.execute(&books, close));
+}
+
+/// An adapter that takes every submission, and how many it took.
+fn adapter() -> (String, Arc<AtomicUsize>) {
+    let taken = Arc::new(AtomicUsize::new(0));
+    let count = taken.clone();
+    let router = Router::new().route(
+        "/filings",
+        post(move |body: axum::body::Bytes| async move {
+            let submission: Submission = from_root(&body).unwrap();
+            if !submission.test {
+                count.fetch_add(1, Ordering::SeqCst);
+            }
+            let status = SubmissionStatus {
+                filing: submission.filing.id,
+                state: SubmissionState::Submitted,
+                receipts: vec![],
+                message: None,
+            };
+            (StatusCode::ACCEPTED, [("content-type", "application/json")], to_root(&status).unwrap())
+        }),
+    );
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        runtime.block_on(async move {
+            axum::serve(tokio::net::TcpListener::from_std(listener).unwrap(), router).await.unwrap();
+        });
+    });
+    (format!("http://{address}"), taken)
+}
+
+fn code(error: AppError) -> String {
+    let AppError::Unconfirmed(warning) = error else { panic!("{error:?}") };
+    warning.code()
+}
+
+#[test]
+fn a_filing_goes_out_only_when_what_is_dated_ahead_was_confirmed() {
+    let Shared { mut laptop, books, ada, .. } = shared("confirm", YEAR);
+    let (url, taken) = adapter();
+    laptop.set_adapter("DE".parse().unwrap(), &url, "a-token").unwrap();
+    let quarter = |from: &str, to: &str| (day(from), day(to));
+    let (from, to) = quarter("2026-01-01", "2026-03-31");
+    let filing = laptop.prepare_filing(&books, &ada, "de-ustva", from, to).unwrap();
+    assert_eq!(filing.content[0].fields["81"].base_units(), 12_000, "what is dated ahead counts");
+    let (from, to) = quarter("2026-04-01", "2026-06-30");
+    let next = laptop.prepare_filing(&books, &ada, "de-ustva", from, to).unwrap();
+
+    // A test changes nothing and needs no confirmation.
+    laptop.submit_filing(&books, &filing.id, true).unwrap();
+    let error = laptop.submit_filing(&books, &filing.id, false).unwrap_err();
+    for shown in ["3 by Laptop", "dated up to"] {
+        assert!(error.to_string().contains(shown), "{error}");
+    }
+    let first = code(error);
+    // Neither anything nor the confirmation of another filing will do.
+    assert_eq!(code(laptop.submit_confirmed(&books, &filing.id, "yes").unwrap_err()), first);
+    assert_eq!(code(laptop.submit_confirmed(&books, &filing.id, "").unwrap_err()), first);
+    let second = code(laptop.submit_confirmed(&books, &next.id, &first).unwrap_err());
+    assert_ne!(first, second);
+    assert_eq!(taken.load(Ordering::SeqCst), 0, "nothing was sent");
+    assert_eq!(laptop.confirmations(&books, &filing.id).unwrap(), []);
+
+    let status = laptop.submit_confirmed(&books, &filing.id, &first).unwrap();
+    assert_eq!((status.state, taken.load(Ordering::SeqCst)), (SubmissionState::Submitted, 1));
+    let given = laptop.confirmations(&books, &filing.id).unwrap();
+    assert_eq!((given.len(), given[0].by.as_str()), (1, laptop.device().as_str()));
+    assert!(given[0].at.ends_with('Z') && given[0].shown.contains("3 by Laptop"), "{given:?}");
+    assert_eq!(laptop.confirmations(&books, &next.id).unwrap(), []);
+    let state = |workspace: &Workspace| workspace.filings(&books).unwrap()[0].state;
+    assert_eq!(state(&laptop), librotenado::FilingState::Submitted);
+    assert!(laptop.submit_confirmed(&books, &filing.id, &first).is_err(), "not twice");
+    assert_eq!(taken.load(Ordering::SeqCst), 1);
+}
+
+/// A filing dated ahead itself stays where it is. Another takes its place – and says that the first may have gone out.
+#[test]
+fn a_filing_dated_ahead_is_prepared_again_with_a_warning() {
+    let dirs = ["own-laptop", "own-desk", "own-phone"].map(Scratch::new);
+    let mut laptop = device(&dirs[0], "laptop");
+    let (books, ada) = freelancer(&mut laptop);
+    let command = sale(&laptop, &books, &ada, 11_900);
+    laptop.execute(&books, command).unwrap();
+    let (from, to) = (day("2026-01-01"), day("2026-03-31"));
+    // What the filing says, found out in a copy of the books.
+    let mut desk = device(&dirs[1], "desk");
+    desk.import(&laptop.export(&books).unwrap()).unwrap();
+    let old = desk.prepare_filing(&books, &ada, "de-ustva", from, to).unwrap();
+    drop(laptop);
+    write_at(&dirs[0], &books, now_ms() + YEAR, vec![Command::PrepareFiling(old.clone())]);
+    let mut laptop = open(&dirs[0]);
+    laptop.start_sync(&books, &kernoid_relay::testing::start(DOMAIN.scheme), None, Some("Laptop")).unwrap();
+    let mut phone = device(&dirs[2], "phone");
+    phone.join(&laptop.invite(&books, Rights::Manage, None).unwrap(), Some("Phone")).unwrap();
+    laptop.sync(&books).unwrap();
+    phone.sync(&books).unwrap();
+
+    let (url, taken) = adapter();
+    phone.set_adapter("DE".parse().unwrap(), &url, "a-token").unwrap();
+    assert!(phone.filings(&books).unwrap()[0].held_back);
+    let shown = phone.filing_warning(&books, &old.id).unwrap().unwrap().code();
+    refused(phone.submit_confirmed(&books, &old.id, &shown));
+
+    let new = phone.prepare_filing(&books, &ada, "de-ustva", from, to).unwrap();
+    assert_ne!(new.id, old.id);
+    assert_eq!(new.content, old.content);
+    assert_eq!(phone.prepare_filing(&books, &ada, "de-ustva", from, to).unwrap().id, new.id, "no third");
+    let warning = phone.filing_warning(&books, &new.id).unwrap().unwrap();
+    let maybe: Vec<_> = warning.maybe_sent.iter().map(|sent| (&sent.filing, sent.by.as_str())).collect();
+    assert_eq!(maybe, [(&old.id, "Laptop")]);
+    assert!(warning.to_string().contains("may have been submitted already"));
+    assert_eq!(code(phone.submit_filing(&books, &new.id, false).unwrap_err()), warning.code());
+    phone.submit_confirmed(&books, &new.id, &warning.code()).unwrap();
+    assert_eq!(taken.load(Ordering::SeqCst), 1);
+    assert!(phone.confirmations(&books, &new.id).unwrap()[0].shown.contains(&old.id.to_string()));
+    assert_eq!(phone.prepare_filing(&books, &ada, "de-ustva", from, to).unwrap().id, new.id, "it stands");
 }

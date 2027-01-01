@@ -595,3 +595,73 @@ fn the_certificate_is_kept_for_its_host() {
     let (_, other) = crate::tls::configuration(&workspace, "other.test").unwrap();
     assert_ne!(first, other, "a new one for another host name");
 }
+
+/// Writes an entry into books as if the clock of this device went a year fast, and synchronises them through a relay.
+fn one_entry_a_year_ahead(directory: &std::path::Path, books: &librotenado::BooksId) -> Workspace {
+    use librotenado::{Chart, Event, Hlc};
+    let mut store = spezado_store::Store::open(directory, spezado_service::KeyPlace::Workspace).unwrap();
+    let device = store.device().clone();
+    let mut set = spezado_core::Books::from_events(store.load(books).unwrap().events);
+    let person = serde_json::from_value(
+        serde_json::json!({"id": spezado_service::new_id::<librotenado::PartyId>().as_str(), "name": "Bob"}),
+    );
+    let payload = set.decide(spezado_core::Command::DescribePerson(person.unwrap()), &Chart::v0_1()).unwrap();
+    let (seq, prev) = set.events().chain_head(&device);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let time = Hlc { wall_ms: now + 365 * 24 * 60 * 60 * 1000, counter: 0, device };
+    let (hash, _) = set.insert(Event { time, seq, prev, payload });
+    store.append(&[(books.clone(), set.events().canonical(&hash).unwrap().to_vec())], None).unwrap();
+    drop(store);
+    let mut workspace = Workspace::open(directory).unwrap();
+    let relay = kernoid_relay::testing::start(spezado_store::DOMAIN.scheme);
+    workspace.start_sync(books, &relay, None, Some("Laptop")).unwrap();
+    workspace
+}
+
+#[tokio::test]
+async fn a_filing_with_a_warning_is_submitted_only_with_its_code() {
+    let scratch = Scratch::new("confirm");
+    let mut workspace =
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
+    let ada: librotenado::PartyId = spezado_service::new_id();
+    let person = serde_json::from_value(json!({"id": ada.as_str(), "name": "Ada"})).unwrap();
+    let configuration = serde_json::from_value(json!({
+        "owner": ada.as_str(), "from": "2026-01-01", "currency": "EUR", "year_start": 1, "chart": "de-skr03",
+        "accounting": "de-cash-basis", "vat": {"scheme": "de-regular", "basis": "cash", "period": "quarter"},
+    }))
+    .unwrap();
+    let books = workspace.set_up(spezado_service::Party::Person(person), configuration).unwrap();
+    drop(workspace);
+    let directory = scratch.0.clone();
+    let id = books.clone();
+    // The relay's client waits for its answers: not on a thread of this runtime.
+    let mut workspace = tokio::task::spawn_blocking(move || one_entry_a_year_ahead(&directory, &id)).await.unwrap();
+    // Nobody listens there: what is confirmed gets as far as the adapter.
+    workspace.set_adapter("DE".parse().unwrap(), "http://127.0.0.1:9", "a-token").unwrap();
+    workspace.read_receipts_in(ReadIn::ThisProcess);
+    let api = Api::new(workspace);
+    let app = router(api.clone());
+    let token = paired(&api, &app).await;
+    let token = Some(token.as_str());
+
+    let listed = send(&app, Method::GET, "/api/v1/books", token, None).await.1;
+    assert_eq!(
+        (&listed[0]["held_back"][0]["name"], &listed[0]["held_back"][0]["events"]),
+        (&json!("Laptop"), &json!(1))
+    );
+    let base = format!("/api/v1/books/{books}/filings");
+    let prepare = json!({"report": "de-ustva", "from": "2026-01-01", "to": "2026-03-31"});
+    let filing = send(&app, Method::POST, &base, token, Some(prepare)).await.1;
+    assert_eq!((&filing["held_back"], &filing["warning"]["held_back"][0]["name"]), (&json!(false), &json!("Laptop")));
+    let submit = format!("{base}/{}/submit", filing["id"].as_str().unwrap());
+    for body in [json!({}), json!({"test": false, "confirmed": "yes"})] {
+        let (status, problem) = send(&app, Method::POST, &submit, token, Some(body)).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{problem}");
+    }
+    let confirmed = json!({"confirmed": filing["warning"]["code"]});
+    let (status, problem) = send(&app, Method::POST, &submit, token, Some(confirmed)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(problem["error"].as_str().unwrap().contains("127.0.0.1:9"), "{problem}");
+    let listed = send(&app, Method::GET, &base, token, None).await.1;
+    assert_eq!(listed[0]["confirmations"].as_array().unwrap().len(), 1, "kept before it was sent");
+}

@@ -12,7 +12,8 @@ use crate::{AppError, Workspace};
 
 impl Workspace {
     /// Which devices dated entries of these books too far ahead, how many, and up to when; empty nearly always. As long as
-    /// it is not, a program shows it, and the books take no closing and no filing.
+    /// it is not, a program shows it, the books take no closing, and a filing is submitted only when confirmed
+    /// ([`Workspace::filing_warning`]).
     pub fn held_back(&self, books: &BooksId) -> Result<Vec<HeldBack>, AppError> {
         match self.ahead.get(books) {
             Some(ahead) if !ahead.is_empty() => Ok(self.store.held_back(books, ahead)?),
