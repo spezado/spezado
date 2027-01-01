@@ -163,6 +163,10 @@ texts! {
     Synchronisation => "Synchronisation", "Synchronisation";
     NotSynchronised => "on this device only", "nur auf diesem Gerät";
     Synchronised => "Synchronised", "Synchronisiert";
+    DatedAhead => "entries dated ahead", "Einträge mit Datum in der Zukunft";
+    After9999 => "after the year 9999", "nach dem Jahr 9999";
+    DatedAheadHelp => "They count. Until then: no closing, no filing. Set that device's clock right; update spezado everywhere.",
+        "Sie zählen mit. Bis dahin: kein Abschluss, keine Meldung. Uhr des Geräts richtig stellen, spezado überall aktualisieren.";
     Added => "added", "hinzugefügt";
     SyncStart => "Set up synchronisation", "Synchronisation einrichten";
     SyncHelp => "Through a relay the books reach your other devices – end-to-end encrypted", "Über ein Relay kommen die Bücher auf deine anderen Geräte – Ende-zu-Ende verschlüsselt";

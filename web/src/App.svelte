@@ -2,6 +2,7 @@
 <!-- The frame: pairing first, then setting up books, then the pages – read again whenever the books change. -->
 <script lang="ts">
   import { api, onChange, problem, setToken, signOut, token, type Schemas } from "./lib/api";
+  import { date } from "./lib/format";
   import { app, go, lastBooks, setLang, showBooks, setTheme, t, type Page, type Theme } from "./lib/state.svelte";
   import Accounts from "./pages/Accounts.svelte";
   import Bank from "./pages/Bank.svelte";
@@ -137,6 +138,19 @@
   </header>
   <main>
     {#if failure}<p class="wrap error" role="alert">{failure}</p>{/if}
+    {#if app.heldBack.length}
+      <div class="wrap">
+        <div class="ahead" role="alert">
+          <p><strong>{t("heldBack")}</strong></p>
+          <ul>
+            {#each app.heldBack as held (held.name + held.until + held.events)}
+              <li>{held.name}: {held.events} {held.events === 1 ? t("heldBackEntry") : t("heldBackEntries")}, {held.until ? `${t("heldBackUntil")} ${date(held.until, app.lang)}` : t("heldBackNever")}</li>
+            {/each}
+          </ul>
+          <p>{t("heldBackHelp")}</p>
+        </div>
+      </div>
+    {/if}
     {#if app.page === "journal"}<Journal />
     {:else if app.page === "book"}<Book />
     {:else if app.page === "bank"}<Bank />
@@ -169,6 +183,7 @@
   .year { display: flex; flex-direction: row; align-items: center; gap: 0.4rem; }
   .year input { width: 5.5rem; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ahead { border: 1px solid var(--error); border-left-width: 4px; border-radius: 6px; padding: 0.25rem 1rem; margin-bottom: 1.5rem; }
   main { padding-bottom: 3rem; }
   footer { padding-block: 1rem 2rem; font-size: 0.85rem; }
   footer a { color: var(--muted); }

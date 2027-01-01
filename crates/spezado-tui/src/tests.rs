@@ -686,3 +686,28 @@ fn synchronisation_is_set_up_on_the_overview() {
         app.status
     );
 }
+
+/// As long as entries are dated too far ahead, every tab says so.
+#[test]
+fn entries_dated_ahead_are_told_of_on_every_tab() {
+    let scratch = Scratch::new("ahead");
+    let mut workspace =
+        Workspace::create_with(&scratch.0, "laptop".parse().unwrap(), spezado_service::KeyPlace::Workspace).unwrap();
+    let mut app = App::new(&mut workspace, Lang::De);
+    set_up(&mut app);
+    assert!(!screen(&app).contains("Datum in der Zukunft"));
+    let held = |until: Option<&str>| spezado_service::HeldBack {
+        device: "phone".parse().unwrap(),
+        name: "Phone".into(),
+        events: 3,
+        until: until.map(|day| day.parse().unwrap()),
+    };
+    app.view.held_back = vec![held(Some("2028-01-31")), held(None)];
+    for tab in Tab::ALL {
+        app.tab = tab;
+        let shown = screen(&app);
+        for text in ["3 Einträge mit Datum in der Zukunft: Phone 31.01.2028", "nach dem Jahr 9999", "keine Meldung"] {
+            assert!(shown.contains(text), "{text}: {shown}");
+        }
+    }
+}

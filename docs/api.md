@@ -41,7 +41,7 @@ is and who is signed in.
 | Fixed assets | `GET` `POST /books/{books}/assets`; `POST /assets/{asset}/disposal`; `POST /depreciation` |
 | Closing | `POST /books/{books}/closings`, `POST /books/{books}/reopenings`; `GET /gobd` |
 | People | on a server: `GET` `PUT /books/{books}/people`, `DELETE /people/{account}`; `GET /session` |
-| Synchronisation | `GET` `POST /books/{books}/sync` – status, synchronise now; `POST /sync/start`, `/sync/invitations` (with `rights`); `GET /sync/devices`, `DELETE /sync/devices/{member}`; `POST /sync/join`, `/sync/recover` |
+| Synchronisation | `GET` `POST /books/{books}/sync` – status, synchronise now; `POST /sync/start`, `/sync/invitations` (with `rights`); `GET /sync/devices`, `DELETE /sync/devices/{member}`; `POST /sync/join`, `/sync/recover`. `held_back` in `GET /books` names entries dated more than a day ahead: show it ([Synchronisation](sync.md)) |
 | Changes | `GET /events` – Server-Sent Events: `changed` with the books whenever something was written |
 
 Amounts are written with their currency, the value as a decimal string with a point –

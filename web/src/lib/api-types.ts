@@ -1252,6 +1252,11 @@ export interface components {
         BooksSummary: {
             /** @description The national chart of accounts: `"de-skr03"`. */
             chart?: string | null;
+            /**
+             * @description Entries dated more than a day ahead, by device: they count, and until their time has come the books take no closing
+             *     and no filing. Show it. Empty nearly always.
+             */
+            held_back?: components["schemas"]["HeldBack"][];
             /** @description The identity of the books. */
             id: string;
             /** @description The owner shown – the first. */
@@ -1488,6 +1493,15 @@ export interface components {
             state: string;
             /** @description The last day of its period. */
             to: string;
+        };
+        /** @description What one device dated more than a day ahead in a set of books. */
+        HeldBack: {
+            /** @description How many entries. */
+            events: number;
+            /** @description What people call the device. */
+            name: string;
+            /** @description The day the last of them is dated; none if that is after the year 9999. */
+            until?: string | null;
         };
         /** @description What reading a file of statements did. */
         Imported: {

@@ -4020,6 +4020,13 @@
             ],
             "description": "The national chart of accounts: `\"de-skr03\"`."
           },
+          "held_back": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeldBack"
+            },
+            "description": "Entries dated more than a day ahead, by device: they count, and until their time has come the books take no closing\nand no filing. Show it. Empty nearly always."
+          },
           "id": {
             "type": "string",
             "description": "The identity of the books."
@@ -4655,6 +4662,32 @@
           "to": {
             "type": "string",
             "description": "The last day of its period."
+          }
+        }
+      },
+      "HeldBack": {
+        "type": "object",
+        "description": "What one device dated more than a day ahead in a set of books.",
+        "required": [
+          "name",
+          "events"
+        ],
+        "properties": {
+          "events": {
+            "type": "integer",
+            "description": "How many entries.",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "description": "What people call the device."
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day the last of them is dated; none if that is after the year 9999."
           }
         }
       },

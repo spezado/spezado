@@ -68,8 +68,8 @@ fn events_are_kept_per_books_encrypted_and_survive_reopening() {
     let store = Store::open(&scratch.0, KeyPlace::Workspace).unwrap();
     assert_eq!(store.device().as_str(), "laptop");
     assert_eq!(store.books().cloned().collect::<Vec<_>>(), [books(1), books(2)]);
-    assert_eq!(store.load(&books(1)).unwrap(), one);
-    assert_eq!(store.load(&books(2)).unwrap(), two);
+    assert_eq!(store.load(&books(1)).unwrap().events, one);
+    assert_eq!(store.load(&books(2)).unwrap().events, two);
     assert_eq!(store.setting(Some(&books(1)), "chart").unwrap().as_deref(), Some("de-skr04"));
     assert_eq!(store.setting(None, "chart").unwrap(), None);
     assert_eq!(store.moved(), None);
@@ -153,7 +153,7 @@ fn a_workspace_before_0_4_is_taken_over_with_every_hash() {
     assert_eq!(Store::device_in(&scratch.0).unwrap().unwrap().as_str(), "laptop");
 
     let mut store = Store::open(&scratch.0, KeyPlace::Workspace).unwrap();
-    assert_eq!(store.load(&books(1)).unwrap(), set, "the same events, the same hashes");
+    assert_eq!(store.load(&books(1)).unwrap().events, set, "the same events, the same hashes");
     assert_eq!(store.device().as_str(), "laptop-2");
     assert_eq!(store.original(&ContentHash::of(original)).unwrap().as_deref(), Some(&original[..]));
     assert_eq!(store.setting(None, "language").unwrap().as_deref(), Some("de"));
@@ -174,7 +174,7 @@ fn a_workspace_before_0_4_is_taken_over_with_every_hash() {
     assert!(store.import(&books(1), &[&forged]).is_err());
     drop(store);
     let store = Store::open(&scratch.0, KeyPlace::Workspace).unwrap();
-    assert_eq!(store.load(&books(1)).unwrap(), set);
+    assert_eq!(store.load(&books(1)).unwrap().events, set);
     assert!(set.verify().is_empty() && store.moved().is_none());
 }
 
@@ -188,7 +188,7 @@ fn a_take_over_that_broke_off_begins_again() {
     fs::create_dir_all(scratch.0.join("taking-over")).unwrap();
     fs::write(scratch.0.join("taking-over/books.sqlite"), b"half").unwrap();
     let store = Store::open(&scratch.0, KeyPlace::Workspace).unwrap();
-    assert_eq!(store.load(&books(1)).unwrap(), set);
+    assert_eq!(store.load(&books(1)).unwrap().events, set);
 }
 
 /// Access for a time ends at the relay, whether or not a device that manages the books is there to end it.
@@ -214,4 +214,30 @@ fn the_relay_ends_access_for_a_time() {
     assert_eq!(owner.sync(&books).unwrap().expired, 1);
     assert_eq!(owner.members(&books).unwrap().iter().filter(|member| !member.recovery).count(), 1);
     assert_eq!(owner.sync(&books).unwrap().expired, 0);
+}
+
+/// What a space says about its books counts when it is dated far ahead, too: or the books would seem to be gone.
+#[test]
+fn books_named_by_an_event_dated_far_ahead_are_there() {
+    let scratch = Scratch::new("ahead");
+    let (mut store, books) = (create(&scratch, "laptop"), books(8));
+    let (space, _) = store.streams.found_local(None, None).unwrap();
+    let above = store.streams.space_stream(&space).unwrap();
+    let stream = store.streams.new_stream(&space, &Parent::Stream(above.clone())).unwrap();
+    store.streams.publish(&space, &kernoid_relay::testing::start(DOMAIN.scheme), None).unwrap();
+    for (seq, wall_ms) in [(1, ahead::limit() + 60_000), (2, (1 << 53) - 1)] {
+        // As if it had arrived from a phone; the last one with the last time there is.
+        let carried = Carried::BooksKept { books: books.clone(), stream: stream.clone() };
+        let time = Hlc { wall_ms, counter: 0, device: format!("phone-{seq}").parse().unwrap() };
+        let event = Event::new(time, 1, None, &carried).unwrap().to_canonical().unwrap();
+        let hash = ContentHash::of(&event).to_string();
+        store.streams.store().add_stream_event(&space, &above, &hash, &event).unwrap();
+    }
+    store.read_spaces().unwrap();
+    assert_eq!(store.books().collect::<Vec<_>>(), [&books]);
+    let loaded = store.load(&books).unwrap();
+    assert_eq!((loaded.events.len(), loaded.latest, loaded.ahead.len()), (0, None, 2));
+    let held = store.held_back(&books, &loaded.ahead).unwrap();
+    let told: Vec<_> = held.iter().map(|held| (held.name.as_str(), held.until.is_some())).collect();
+    assert_eq!(told, [("phone-1", true), ("phone-2", false)]);
 }

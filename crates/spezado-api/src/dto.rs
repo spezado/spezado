@@ -70,6 +70,21 @@ pub struct BooksSummary {
     pub chart: Option<String>,
     /// On a server, what the person signed in may do there: `read`, `write` or `manage`.
     pub rights: Option<String>,
+    /// Entries dated more than a day ahead, by device: they count, and until their time has come the books take no closing
+    /// and no filing. Show it. Empty nearly always.
+    #[serde(default)]
+    pub held_back: Vec<HeldBack>,
+}
+
+/// What one device dated more than a day ahead in a set of books.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct HeldBack {
+    /// What people call the device.
+    pub name: String,
+    /// How many entries.
+    pub events: usize,
+    /// The day the last of them is dated; none if that is after the year 9999.
+    pub until: Option<String>,
 }
 
 /// Whether people sign in here, and who has.

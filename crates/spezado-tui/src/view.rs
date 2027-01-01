@@ -78,10 +78,17 @@ impl Hits {
 /// Draws the whole interface; returns what was drawn where.
 pub fn draw(frame: &mut Frame, app: &App) -> Hits {
     let mut hits = Hits::default();
-    let [head, body, status, keys] =
-        Layout::vertical([Constraint::Length(3), Constraint::Min(5), Constraint::Length(1), Constraint::Length(1)])
-            .areas(frame.area());
+    let held_back = held_back(app);
+    let [head, warning, body, status, keys] = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Length(held_back.len() as u16),
+        Constraint::Min(5),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ])
+    .areas(frame.area());
     draw_head(frame, app, head, &mut hits);
+    frame.render_widget(Paragraph::new(held_back), warning);
     match &app.mode {
         Mode::Figures(figures) => draw_figures(frame, app, figures, body),
         Mode::Ledger(account) => draw_ledger(frame, app, account, body),
@@ -102,6 +109,25 @@ pub fn draw(frame: &mut Frame, app: &App) -> Hits {
         _ => {}
     }
     hits
+}
+
+/// What devices dated too far ahead, above every tab for as long as it lasts.
+fn held_back(app: &App) -> Vec<Line<'static>> {
+    let t = |text| app.lang.t(text);
+    let warning = Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD);
+    let mut lines: Vec<Line> = app
+        .view
+        .held_back
+        .iter()
+        .map(|held| {
+            let until = held.until.map_or_else(|| t(Text::After9999).to_owned(), |day| app.lang.date(day));
+            Line::from(format!(" ! {} {}: {} {until}", held.events, t(Text::DatedAhead), held.name)).style(warning)
+        })
+        .collect();
+    if !lines.is_empty() {
+        lines.push(Line::from(format!("   {}", t(Text::DatedAheadHelp))).style(warning));
+    }
+    lines
 }
 
 fn draw_head(frame: &mut Frame, app: &App, area: Rect, hits: &mut Hits) {

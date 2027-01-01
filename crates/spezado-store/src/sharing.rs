@@ -88,6 +88,8 @@ pub struct Report {
     pub rejected: Vec<String>,
     /// Records the relay handed out that were not taken – not authentic –, or that show one before them was left out.
     pub suspect: usize,
+    /// Events dated too far ahead, which the space holds back until their time has come ([`Store::held_back`]).
+    pub held_back: usize,
 }
 
 /// A device in shared books.
@@ -243,7 +245,8 @@ impl Store {
     pub fn join(&mut self, invitation: &str, name: Option<&str>) -> Result<BooksId, StoreError> {
         let (books, invitation) = read_invitation(invitation)?;
         if let Some(kept) = self.books.get(&books)
-            && (self.streams.relay(&kept.space)?.is_some() || !self.streams.log(&kept.space, &kept.stream)?.is_empty())
+            && (self.streams.relay(&kept.space)?.is_some()
+                || !self.streams.log(&kept.space, &kept.stream)?.all().is_empty())
         {
             return Err(refused("these books are on this device already"));
         }
@@ -285,6 +288,7 @@ impl Store {
             waiting: done.waiting,
             rejected: done.rejected.iter().map(|rejected| rejected.reason.clone()).collect(),
             suspect: done.refused + done.missing,
+            held_back: done.ahead.iter().map(|ahead| ahead.events).sum(),
             ..Report::default()
         };
         if report.waiting {
@@ -344,7 +348,7 @@ impl Store {
 
     /// What is only in books that were on this device alone goes into the shared ones, and the space it was in is forgotten.
     fn take_in(&mut self, books: &BooksId, alone: &Kept) -> Result<(), StoreError> {
-        let there = self.load(books)?;
+        let there = self.load(books)?.events;
         let mut only_here: Vec<Vec<u8>> = Vec::new();
         for parts in &alone.imported {
             let bundle = self.streams.original(&alone.space, &alone.stream, parts)?;
@@ -413,7 +417,7 @@ impl Store {
 }
 
 /// What people call a device: what it said, what the roster says, its device name.
-fn name_of(kept: &Kept, device: &Device) -> String {
+pub(crate) fn name_of(kept: &Kept, device: &Device) -> String {
     let said = kept.names.get(&device.device).cloned();
     said.or_else(|| device.name.clone()).unwrap_or_else(|| device.device.to_string())
 }

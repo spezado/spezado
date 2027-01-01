@@ -10,6 +10,7 @@
 //! its books' key. The database's key is in the key store of the operating system ([`KeyPlace`]). The store knows
 //! nothing about accounting.
 
+mod ahead;
 mod folder;
 mod sharing;
 
@@ -22,7 +23,7 @@ use std::{
 use kernoid_blob::FolderBlobs;
 use kernoid_core::{
     SpaceId,
-    log::{DeviceId, Event},
+    log::{DeviceId, Event, Hlc},
 };
 use kernoid_crypt::{
     Domain,
@@ -42,6 +43,7 @@ use serde::{Deserialize, Serialize};
 
 use folder::{DATABASE, ORIGINALS};
 
+pub use ahead::{Ahead, HeldBack, Loaded};
 pub use folder::KeyPlace;
 pub use kernoid_crypt::RecoveryCode;
 pub use sharing::{Member, Report, Rights, books_of_invitation};
@@ -145,6 +147,8 @@ pub(crate) struct Kept {
     pub names: BTreeMap<DeviceId, String>,
     /// For whom events were written, and the device that says so.
     pub authors: Arc<BTreeMap<EventHash, (DeviceId, Author)>>,
+    /// What of this is dated too far ahead.
+    pub ahead: Vec<Ahead>,
 }
 
 /// The store of a workspace.
@@ -251,9 +255,12 @@ impl Store {
         Ok(())
     }
 
-    /// What a space says about its books; none while it does not say which.
+    /// What a space says about its books – with what it holds back, or books and originals would seem to be gone; none
+    /// while it does not say which.
     pub(crate) fn read_space(&self, space: &SpaceId) -> Result<Option<(BooksId, Kept)>, StoreError> {
         let log = self.streams.log(space, &self.streams.space_stream(space)?)?;
+        let ahead = ahead::of(&log.held_back);
+        let log = log.all();
         let mut of = None;
         let (mut originals, mut imported) = (BTreeMap::new(), Vec::new());
         let (mut names, mut authors) = (BTreeMap::new(), BTreeMap::new());
@@ -275,8 +282,9 @@ impl Store {
             }
         }
         let authors = Arc::new(authors);
-        Ok(of
-            .map(|(books, stream)| (books, Kept { space: space.clone(), stream, originals, imported, names, authors })))
+        Ok(of.map(|(books, stream)| {
+            (books, Kept { space: space.clone(), stream, originals, imported, names, authors, ahead })
+        }))
     }
 
     pub(crate) fn kept(&self, books: &BooksId) -> Result<&Kept, StoreError> {
@@ -308,6 +316,7 @@ impl Store {
             imported: vec![],
             names: BTreeMap::new(),
             authors: Arc::default(),
+            ahead: vec![],
         };
         self.books.insert(books.clone(), kept.clone());
         Ok(kept)
@@ -320,25 +329,41 @@ impl Store {
 
     /// All events of a set of books: those of its stream and those taken over from elsewhere. An event that cannot be
     /// read is left out; the chain of its device then has a gap, which the review of the books names.
-    pub fn load(&self, books: &BooksId) -> Result<EventSet, StoreError> {
+    ///
+    /// Those dated too far ahead are among them, or the books would not add up, and are named apart; no clock follows them.
+    pub fn load(&self, books: &BooksId) -> Result<Loaded, StoreError> {
         let kept = self.kept(books)?;
         let mut set = EventSet::new();
+        let mut ahead = kept.ahead.clone();
+        let mut latest: Option<Hlc> = None;
+        let until = self.streams.relay(&kept.space)?.map(|_| ahead::limit());
         // Nobody speaks for a device of the space but itself.
         let roster = self.streams.roster(&kept.space)?;
         let own = devices_ever(&roster);
         for parts in &kept.imported {
             let bundle = self.streams.original(&kept.space, &kept.stream, parts)?;
             for line in bundle.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
-                if Event::read(line).is_ok_and(|event| !own.contains(event.device())) {
-                    let _ = set.receive(line);
+                let Ok(event) = Event::read(line) else { continue };
+                if own.contains(event.device()) {
+                    continue;
                 }
+                // The space does not look into what was imported: the same limit for it.
+                if until.is_some_and(|until| event.time.wall_ms > until) {
+                    ahead.push(Ahead::new(ContentHash::of(line), &event.time));
+                } else {
+                    latest = latest.max(Some(event.time.clone()));
+                }
+                let _ = set.receive(line);
             }
         }
         let log = self.streams.log(&kept.space, &kept.stream)?;
+        ahead.extend(ahead::of(&log.held_back));
+        latest = latest.max(log.shown.latest().cloned());
+        let log = log.all();
         for (hash, _) in log.ordered() {
             let _ = set.receive(log.canonical(&hash).expect("an event of the log"));
         }
-        Ok(set)
+        Ok(Loaded { events: set, latest, ahead })
     }
 
     /// Stores events this device wrote, each as `(books, canonical encoding)`, in one set of books or several, all or

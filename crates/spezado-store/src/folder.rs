@@ -232,10 +232,10 @@ pub(crate) fn take_over(directory: &Path, key: KeyPlace) -> Result<Option<PathBu
         }
         for (books, events) in &events {
             let whole = store.load(books)?;
-            if whole.len() != events.len() {
+            if whole.events.len() != events.len() {
                 return Err(StoreError::Folder(format!(
                     "{} of {} events of the books {books} could be taken over; nothing was changed",
-                    whole.len(),
+                    whole.events.len(),
                     events.len()
                 )));
             }

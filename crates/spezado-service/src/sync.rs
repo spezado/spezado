@@ -47,6 +47,8 @@ impl Workspace {
         // What spezado 0.1 kept on this device only goes into the books, to travel with them.
         self.migrate_invoicing(books)?;
         let (space, code) = self.store.share(books, relay, key, name)?;
+        // At a relay, other times count as too far ahead than on this device alone.
+        self.take_in(books)?;
         Ok((space.to_string(), code))
     }
 
@@ -100,7 +102,8 @@ impl Workspace {
         let count = |workspace: &Self| workspace.books.get(books).map_or(0, |books| books.events().len());
         let before = count(self);
         let mut report = self.store.sync(books)?;
-        if !report.waiting && (report.received > 0 || before == 0) {
+        // What is dated too far ahead is not among the received, and counts.
+        if !report.waiting && (report.received > 0 || report.held_back > 0 || before == 0) {
             self.take_in(books)?;
         }
         // Of the books, without what spezado carries beside them.

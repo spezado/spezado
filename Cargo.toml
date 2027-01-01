@@ -16,22 +16,22 @@ homepage = "https://spezado.dev/"
 # dependencies.toml.
 [workspace.dependencies]
 # The protocol (MIT, its reference data CC BY 4.0).
-librotenado = "0.29.0"
+librotenado = "0.30.0"
 # The foundation (MIT): encrypted spaces and their store, codecs, keys, HTTP and TLS – and its relay for the tests (AGPL).
-kernoid-auth = { version = "0.13.3", default-features = false, features = ["axum"] }
-kernoid-blob = "0.13.3"
-kernoid-codec = "0.13.3"
-kernoid-core = "0.13.3"
-kernoid-crypt = { version = "0.13.3", default-features = false }
-kernoid-desktop = "0.13.3"
-kernoid-embed = "0.13.3"
-kernoid-http = "0.13.3"
-kernoid-relay = { version = "0.13.3", default-features = false, features = ["testing"] }
-kernoid-runtime = "0.13.3"
-kernoid-spaces = { version = "0.13.3", default-features = false }
+kernoid-auth = { version = "0.14.1", default-features = false, features = ["axum"] }
+kernoid-blob = "0.14.1"
+kernoid-codec = "0.14.1"
+kernoid-core = "0.14.1"
+kernoid-crypt = { version = "0.14.1", default-features = false }
+kernoid-desktop = "0.14.1"
+kernoid-embed = "0.14.1"
+kernoid-http = "0.14.1"
+kernoid-relay = { version = "0.14.1", default-features = false, features = ["testing"] }
+kernoid-runtime = "0.14.1"
+kernoid-spaces = { version = "0.14.1", default-features = false }
 # Receipts (MIT): the archive, text and OCR, recognising, search, locks.
-aktujo-rules = "0.11.0"
-aktujo-service = { version = "0.11.0", default-features = false, features = ["ocr"] }
+aktujo-rules = "0.12.0"
+aktujo-service = { version = "0.12.0", default-features = false, features = ["ocr"] }
 spezado-api = { path = "crates/spezado-api", version = "0.6.1" }
 spezado-core = { path = "crates/spezado-core", version = "0.6.1" }
 spezado-law = { path = "crates/spezado-law", version = "0.6.1" }

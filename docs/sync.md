@@ -78,6 +78,20 @@ The relay sees the day, and has to be of a version of kernoid that knows such en
 
 The web app offers the same when inviting and shows what every device may do.
 
+## When the clock of a device was wrong
+
+Every entry carries the time of the device that wrote it, and the order of the entries follows from it. An entry dated
+**more than a day ahead** keeps its place in the future, and the other devices go on with the right
+time. It counts in every sum, every report and for the next invoice number, as any other. Until its time has come, spezado
+says so on every page and with every command: which device, how many entries, up to which day. Meanwhile
+
+- **no period can be closed** – the closing would stand before entries it was decided on;
+- **no filing can be prepared or submitted**, other than as a test; the figures can be read;
+- **what such an entry is about cannot be changed** – the details of a customer, a document, a fixed asset –, as the later
+  entry would overrule the change. Bookings and reversals go on.
+
+Set the clock of that device right, and update spezado on every device. Entries on one device alone are never held apart.
+
 ## Removing a device or a person
 
 ```sh

@@ -39,6 +39,8 @@ export const app = $state({
   /** On a server, who is signed in and what they may do in the books shown. */
   person: null as Schemas["PersonView"] | null,
   rights: null as string | null,
+  /** What devices dated too far ahead in the books shown: no closing and no filing until then. */
+  heldBack: [] as Schemas["HeldBack"][],
   year: new Date().getFullYear(),
   page: page(),
   version: 0,
@@ -61,6 +63,7 @@ export const lastBooks = () => stored("spezado.books");
 export function showBooks(books: Schemas["BooksSummary"] | null): void {
   app.books = books?.id ?? null;
   app.rights = books?.rights ?? null;
+  app.heldBack = books?.held_back ?? [];
   if (books) store("spezado.books", books.id);
 }
 

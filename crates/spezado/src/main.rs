@@ -1295,6 +1295,7 @@ fn sync(workspace: &mut Workspace, books: Option<BooksId>, action: SyncAction) -
                     continue;
                 }
                 println!("{books}: {} received, {} sent", report.received, report.sent);
+                warn_of_held_back(workspace, &books)?;
                 for name in report.added {
                     println!("{books}: added {name}");
                 }
@@ -1394,6 +1395,23 @@ fn qr_text(code: &QrCode) -> String {
 }
 
 fn choose_books(workspace: &Workspace, books: Option<BooksId>) -> Result<BooksId> {
+    let books = the_books(workspace, books)?;
+    warn_of_held_back(workspace, &books)?;
+    Ok(books)
+}
+
+/// Says with every command on books that entries of theirs are dated too far ahead.
+fn warn_of_held_back(workspace: &Workspace, books: &BooksId) -> Result<()> {
+    for held in workspace.held_back(books)? {
+        eprintln!(
+            "{books}: entries are dated more than a day ahead: {held}. They count. Until then, the books take no closing \
+             and no filing. Set the clock of that device right, and update spezado on every device."
+        );
+    }
+    Ok(())
+}
+
+fn the_books(workspace: &Workspace, books: Option<BooksId>) -> Result<BooksId> {
     if let Some(books) = books {
         workspace.get(&books)?;
         return Ok(books);

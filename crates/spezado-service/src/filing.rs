@@ -152,6 +152,7 @@ impl Workspace {
         from: Date,
         to: Date,
     ) -> Result<Filing, AppError> {
+        self.nothing_held_back(books, "no filing can be prepared now")?;
         let (kind, content, jurisdiction) = self.derive(books, owner, report, from, to)?;
         let earlier = self.filings(books)?.into_iter().filter(|item| {
             let f = &item.filing;
@@ -192,6 +193,10 @@ impl Workspace {
         filing: &FilingId,
         test: bool,
     ) -> Result<SubmissionStatus, AppError> {
+        if !test {
+            // Before it is sent: its state could not be recorded afterwards.
+            self.nothing_held_back(books, "the filing cannot be submitted now")?;
+        }
         let item = self.filing_item(books, filing)?;
         if !matches!(item.state, FilingState::Prepared | FilingState::Rejected) {
             return Err(AppError::Adapter(format!("filing {filing} is submitted already")));
@@ -222,6 +227,9 @@ impl Workspace {
         let item = self.filing_item(books, filing)?;
         if item.state != FilingState::Submitted {
             return Err(AppError::Adapter(format!("filing {filing} is not waiting for an answer")));
+        }
+        if self.held_subjects(books).contains(&format!("filing {filing}")) {
+            self.nothing_held_back(books, "the answer to this filing cannot be recorded now")?;
         }
         let status = self.ask_adapter(item.filing.jurisdiction, filing, None)?;
         if status.state != SubmissionState::Submitted {

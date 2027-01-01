@@ -22,8 +22,9 @@ use librotenado::{
 };
 use spezado_core::{Books, Command, CommandError, Issue};
 use spezado_law::{Facts, LawModule, Report, ReportBasis};
-use spezado_store::{Store, StoreError};
+use spezado_store::{Ahead, Loaded, Store, StoreError};
 
+mod ahead;
 mod assets;
 mod bank;
 mod contacts;
@@ -55,7 +56,7 @@ pub use payroll::{NewEmployment, PROVISIONAL_SOURCE, is_provisional};
 pub use people::ServerPerson;
 pub use spezado_law::de::STATES as GERMAN_STATES;
 pub use spezado_receipts::{ReadIn, Reading as ReceiptReading, Vat as ReceiptVat, work_apart, works_apart};
-pub use spezado_store::{Author, KeyPlace, Member as SyncMember, RecoveryCode, Report as SyncReport, Rights};
+pub use spezado_store::{Author, HeldBack, KeyPlace, Member as SyncMember, RecoveryCode, Report as SyncReport, Rights};
 pub use workflows::{AccountChoice, ReadDocument, SimpleEntry, VatReturnDue, today};
 
 /// Why the workspace refused or failed.
@@ -164,6 +165,14 @@ pub enum AppError {
     /// Preparing, submitting or asking about a filing failed.
     #[error("{0}")]
     Adapter(String),
+    /// Entries of the books are dated too far ahead, and what was asked depends on their order.
+    #[error("{what}: entries of these books are dated more than a day ahead – {}", listed(.by))]
+    HeldBack {
+        /// What does not go.
+        what: &'static str,
+        /// The entries, by device.
+        by: Box<[HeldBack]>,
+    },
     /// The archive of receipts failed.
     #[error("{0}")]
     Receipts(String),
@@ -232,12 +241,15 @@ pub struct ReportFigures {
 /// applies.
 type OwnerLaw<'a> = (Configuration, Option<Country>, Option<String>, &'a dyn LawModule);
 
-/// The books of one device: the store, the device's clock and chain, the harmonised chart and the law modules.
+/// The books of one device: the store, the device's clocks and chains, the harmonised chart and the law modules.
 #[derive(Debug)]
 pub struct Workspace {
     store: Store,
     device: DeviceId,
-    clock: Clock,
+    /// Per books: what follows one set of books is not drawn along by the times of another.
+    clocks: BTreeMap<BooksId, Clock>,
+    /// Per books: the events dated too far ahead, as last read.
+    ahead: BTreeMap<BooksId, Vec<Ahead>>,
     chart: Chart,
     law: Vec<Box<dyn LawModule>>,
     books: BTreeMap<BooksId, Books>,
@@ -360,11 +372,11 @@ impl Workspace {
     fn load(store: Store) -> Result<Self, AppError> {
         let device = store.device().clone();
         let law: Vec<Box<dyn LawModule>> = vec![Box::new(spezado_law::de::Germany)];
-        let clock = Clock::new(device.clone());
         let mut workspace = Workspace {
             store,
             device,
-            clock,
+            clocks: BTreeMap::new(),
+            ahead: BTreeMap::new(),
             chart: Chart::v0_1(),
             law,
             books: BTreeMap::new(),
@@ -379,10 +391,14 @@ impl Workspace {
 
     /// Reads books anew from the store: what it has, the workspace shows.
     pub(crate) fn take_in(&mut self, books: &BooksId) -> Result<(), AppError> {
-        let events = self.store.load(books)?;
-        for (_, event) in events.ordered() {
-            self.clock.observe(&event.time, now_ms());
+        let Loaded { events, latest, ahead } = self.store.load(books)?;
+        // After what is dated rightly, and not after a time far ahead: nobody would see what this device writes until then.
+        let mut clock = Clock::new(self.device.clone());
+        if let Some(latest) = latest {
+            clock.observe(&latest, now_ms());
         }
+        self.clocks.insert(books.clone(), clock);
+        self.ahead.insert(books.clone(), ahead);
         if !events.is_empty() {
             self.books.insert(books.clone(), Books::from_events(events));
         }
@@ -422,6 +438,15 @@ impl Workspace {
                 return Err(AppError::ReadOnly(id.clone()));
             }
         }
+        // Of the entries dated too far ahead, those whose time has come since stand before what is written now.
+        let ids: BTreeSet<&BooksId> = commands.iter().map(|(id, _)| id).collect();
+        let mut subjects: BTreeMap<BooksId, BTreeSet<String>> = BTreeMap::new();
+        for id in ids {
+            if self.ahead.get(id).is_some_and(|ahead| !ahead.is_empty()) {
+                self.take_in(id)?;
+                subjects.insert(id.clone(), self.held_subjects(id));
+            }
+        }
         let mut working: BTreeMap<BooksId, Books> = BTreeMap::new();
         let mut rows = Vec::new();
         let mut hashes = Vec::new();
@@ -437,9 +462,18 @@ impl Workspace {
                     working.entry(id.clone()).or_insert(current)
                 }
             };
+            if matches!(command, Command::Close { .. }) {
+                self.nothing_held_back(&id, "the books cannot be closed now")?;
+            }
             let payload = books.decide(command, &self.chart)?;
+            if let (Some(held), Some(subject)) = (subjects.get(&id), ahead::subject(&payload))
+                && held.contains(&subject)
+            {
+                self.nothing_held_back(&id, "this cannot be changed now, it would have no effect")?;
+            }
             let (seq, prev) = books.events().chain_head(&self.device);
-            let event = Event { time: self.clock.now(now_ms()), seq, prev, payload };
+            let clock = self.clocks.entry(id.clone()).or_insert_with(|| Clock::new(self.device.clone()));
+            let event = Event { time: clock.now(now_ms()), seq, prev, payload };
             let (hash, _) = books.insert(event);
             let canonical = books.events().canonical(&hash).expect("just inserted").to_vec();
             rows.push((id, canonical));
@@ -912,6 +946,10 @@ impl Workspace {
         self.take_in(&id)?;
         Ok((id, count))
     }
+}
+
+fn listed(by: &[HeldBack]) -> String {
+    by.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
 }
 
 /// Whether a problem of a transaction concerns these books: it names them, or a transaction they record.

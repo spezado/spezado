@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+Update spezado on every device of synchronised books.
+
+### Changed
+
+- **Entries dated more than a day ahead** in synchronised books – a device's clock was wrong – keep that time, and every
+  device goes on with its own. They count in every sum as before, also those that are there already. Until their time has come,
+  the web app, the terminal and the command line say on every page and with every command which device wrote them, how
+  many there are and up to when they are dated, and meanwhile
+  - a period cannot be closed, and a filing neither prepared nor submitted, other than as a test;
+  - what such an entry is about cannot be changed: the change would have no effect. Bookings and reversals go on.
+- API: `held_back` in the list of books.
+- For programs on `spezado-store`: `Store::load` gives a `Loaded`: the events, the latest time a clock follows, and what is dated
+  ahead. `Report::held_back`, `Store::held_back`, `Workspace::held_back` and `AppError::HeldBack` are new.
+
 ## [0.6.1] – 2027-01-02
 
 The trade tax multiplier in the web app. The workspace stays as it is: replace the program and start it.

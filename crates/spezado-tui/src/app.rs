@@ -227,6 +227,8 @@ pub struct View {
     pub next_return: Option<ReportItem>,
     /// The relay the books are synchronised through, if they are.
     pub relay: Option<String>,
+    /// What devices dated too far ahead.
+    pub held_back: Vec<spezado_service::HeldBack>,
     /// The last day closed.
     pub closed: Option<Date>,
     /// The accounts to choose from.
@@ -340,6 +342,7 @@ impl<'w> App<'w> {
         self.view.issues = self.workspace.review_in(&books, Some(&owner), self.lang.code()).unwrap_or_default();
         self.view.closed = events.closed_until(&owner);
         self.view.relay = self.workspace.sync_relay(&books).ok().flatten();
+        self.view.held_back = self.workspace.held_back(&books).unwrap_or_default();
         self.view.documents = self.workspace.documents(&books).unwrap_or_default();
         self.view.listed = self.listed(&books);
         self.view.contacts = self.workspace.contacts(&books, &owner).unwrap_or_default();
