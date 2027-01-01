@@ -277,6 +277,33 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64)
 }
 
+/// A trade tax multiplier of an owner and the time it applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TradeTaxPeriod {
+    /// The first day.
+    pub from: Date,
+    /// The last day; none while it applies until further notice.
+    pub to: Option<Date>,
+    /// The multiplier in percent; none while the owner is not subject to trade tax.
+    pub multiplier: Option<u32>,
+    /// From when the law no longer allows it (`librotenado::minimum_multiplier`): trade tax is refused from then on.
+    pub too_low_from: Option<Date>,
+}
+
+/// The dates an owner is configured anew from, in order.
+fn configured_from(events: &EventSet, owner: &PartyId) -> BTreeSet<Date> {
+    events
+        .ordered()
+        .into_iter()
+        .filter_map(|(_, event)| match &event.payload {
+            librotenado::Payload::OwnerConfigured { configuration } if configuration.owner == *owner => {
+                Some(configuration.from)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 /// Refuses a trade tax multiplier below the least of the year it is set from (§ 16 Abs. 4 GewStG).
 fn check_multiplier(multiplier: Option<u32>, year: u16) -> Result<(), AppError> {
     let least = librotenado::minimum_multiplier(year);
@@ -490,7 +517,9 @@ impl Workspace {
     }
 
     /// Changes the trade tax multiplier of the owner's municipality from a date on (librotenado 0008); none when the
-    /// owner is not subject to trade tax. Everything else stays as configured.
+    /// owner is not subject to trade tax. Everything else stays as configured. It applies until the next date the
+    /// multiplier was changed for: a later configuration that only repeats the one before – because the deadlines were
+    /// changed, say – takes the new one, too.
     pub fn change_trade_tax(
         &mut self,
         books: &BooksId,
@@ -505,10 +534,47 @@ impl Workspace {
             .configuration(owner, from)
             .cloned()
             .ok_or_else(|| AppError::NotConfigured { owner: owner.clone(), date: from })?;
+        let before = configuration.trade_tax_multiplier;
         configuration.from = from;
         configuration.trade_tax_multiplier = multiplier;
-        self.execute(books, Command::Configure(configuration))?;
+        let events = self.get(books)?.events();
+        let repeated = configured_from(events, owner)
+            .into_iter()
+            .filter(|later| *later > from)
+            .map_while(|later| events.configuration(owner, later).filter(|c| c.trade_tax_multiplier == before))
+            .cloned()
+            .map(|later| Configuration { trade_tax_multiplier: multiplier, ..later });
+        let commands = std::iter::once(configuration)
+            .chain(repeated)
+            .map(|configuration| (books.clone(), Command::Configure(configuration)))
+            .collect();
+        self.execute_all(commands)?;
         Ok(())
+    }
+
+    /// The trade tax multipliers of an owner, each with the time it applies, the earliest first.
+    pub fn trade_tax_periods(&self, books: &BooksId, owner: &PartyId) -> Result<Vec<TradeTaxPeriod>, AppError> {
+        let events = self.get(books)?.events();
+        let mut periods: Vec<TradeTaxPeriod> = Vec::new();
+        for from in configured_from(events, owner) {
+            let multiplier = events.configuration(owner, from).and_then(|c| c.trade_tax_multiplier);
+            if let Some(last) = periods.last_mut() {
+                if last.multiplier == multiplier {
+                    continue;
+                }
+                last.to = from.previous();
+            }
+            periods.push(TradeTaxPeriod { from, to: None, multiplier, too_low_from: None });
+        }
+        // One without an end is looked at up to the year to come: whoever reads it is told before it is too late.
+        for period in &mut periods {
+            let last = period.to.map_or(today().year() + 1, |to| to.year());
+            period.too_low_from = period.multiplier.and_then(|multiplier| {
+                let year = (period.from.year()..=last).find(|y| multiplier < librotenado::minimum_multiplier(*y))?;
+                Some(Date::new(year, 1, 1)?.max(period.from))
+            });
+        }
+        Ok(periods)
     }
 
     /// Records one business transaction in several sets of books, one booking each, all or none: the bookings are

@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.6.1] – OPEN
+
+The trade tax multiplier in the web app. The workspace stays as it is: replace the program and start it.
+
+### Added
+
+- The web app shows the trade tax multiplier by the time it applies, on the page *Taxes*, and changes it from a date on – not
+  below the least of that year, 280 % from 2027. Until now only `spezado trade-tax` did.
+- Where a multiplier set before is too low from 2027, the pages *Taxes* and *Reports* say so, from when, and what to do – also
+  before 2027 begins.
+- API: `GET …/trade-tax` also tells the multipliers by their time (`periods`, with `too_low_from`) and the least the law allows
+  (`least`). What it told before stays.
+
+### Fixed
+
+- A new multiplier ended where something else was configured anew from a later date – the deadlines, say –, and the old one
+  applied again from there. It applies until the next date the multiplier itself was changed for.
+
 ## [0.6.0] – 2027-01-01
 
 The rules of 2027. Whoever keeps German books for 2027 updates; the workspace stays as it is.

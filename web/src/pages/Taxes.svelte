@@ -6,6 +6,7 @@
   import { api, problem, type Schemas } from "../lib/api";
   import { parseAmount } from "../lib/format";
   import { app, t } from "../lib/state.svelte";
+  import TradeTax from "../lib/TradeTax.svelte";
 
   /** The amounts of a form as the API reads them – `10.000,00` as `10000.00` –, the other fields as they are. */
   function amounts<T extends object>(facts: T): T {
@@ -67,6 +68,7 @@
   <h1>{t("taxes")} {app.year}</h1>
   {#if failure}<p class="error" role="alert">{failure}</p>{/if}
   {#if message}<p role="status">{message}</p>{/if}
+  <TradeTax />
   <p class="muted">{t("factsHint")}</p>
 
   {#if profit}
@@ -156,5 +158,6 @@
 </section>
 
 <style>
-  .check { flex-direction: row; align-items: center; gap: 0.4rem; margin-block: 0.5rem; }
+  .check { display: flex; align-items: center; gap: 0.4rem; margin-block: 0.5rem; }
+  .check input { width: auto; }
 </style>

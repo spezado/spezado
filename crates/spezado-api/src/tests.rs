@@ -115,6 +115,49 @@ async fn only_paired_devices_get_in() {
 }
 
 #[tokio::test]
+async fn the_trade_tax_multiplier_is_seen_and_changed_by_its_time() {
+    let (_scratch, api, app) = setup();
+    let token = paired(&api, &app).await;
+    let token = Some(token.as_str());
+    let new = json!({
+        "name": "Beispiel GmbH", "legal_form": "de-gmbh", "from": "2026-01-01", "accounting": "de-double-entry",
+        "vat_scheme": "de-regular", "vat_basis": "accrual", "vat_period": "quarter", "chart": "de-skr04",
+    });
+    let (status, books) = send(&app, Method::POST, "/api/v1/books", token, Some(new)).await;
+    assert_eq!(status, StatusCode::OK, "{books}");
+    let path = format!("/api/v1/books/{}/trade-tax", books["id"].as_str().unwrap());
+    let view = send(&app, Method::GET, &path, token, None).await.1;
+    assert_eq!(
+        (&view["multiplier"], &view["periods"][0]["multiplier"]),
+        (&json!(null), &json!(null)),
+        "none stated yet"
+    );
+    let first = json!({"from": "2026-01-01", "multiplier": 250});
+    assert_eq!(send(&app, Method::PUT, &path, token, Some(first)).await.0, StatusCode::OK);
+    let (status, view) = send(&app, Method::GET, &path, token, None).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!((&view["periods"][0]["to"], &view["periods"][0]["too_low_from"]), (&json!(null), &json!("2027-01-01")));
+    assert_eq!(
+        view["least"],
+        json!([{"from": "2026-01-01", "multiplier": 200}, {"from": "2027-01-01", "multiplier": 280}])
+    );
+
+    let change = |multiplier| json!({"from": "2027-01-01", "multiplier": multiplier});
+    let (status, problem) = send(&app, Method::PUT, &path, token, Some(change(279))).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(problem["error"].as_str().unwrap().contains("280 %"), "{problem}");
+    assert_eq!(send(&app, Method::PUT, &path, token, Some(change(300))).await.0, StatusCode::OK);
+    let view = send(&app, Method::GET, &path, token, None).await.1;
+    assert_eq!(
+        view["periods"],
+        json!([
+            {"from": "2026-01-01", "to": "2026-12-31", "multiplier": 250, "too_low_from": null},
+            {"from": "2027-01-01", "to": null, "multiplier": 300, "too_low_from": null},
+        ])
+    );
+}
+
+#[tokio::test]
 async fn a_freelancer_books_and_reports_through_the_api() {
     let (_scratch, api, app) = setup();
     let token = paired(&api, &app).await;

@@ -211,6 +211,39 @@ fn the_least_multiplier_of_trade_tax_follows_the_year() {
     assert_eq!(tax(&workspace, 2026).unwrap(), 875_000);
 }
 
+/// Each multiplier with its time, the one too low from 2027 on said before 2027 – and a new one reaches past a later
+/// change of something else, but not past another multiplier.
+#[test]
+fn the_multipliers_are_listed_by_their_time() {
+    let scratch = Scratch::new("periods");
+    let (mut workspace, books, owner) = set_up(&scratch, true);
+    type Period = (String, Option<String>, Option<u32>, Option<String>);
+    let periods = |workspace: &Workspace| -> Vec<Period> {
+        let periods = workspace.trade_tax_periods(&books, &owner).unwrap();
+        let text = |day: Option<Date>| day.map(|day| day.to_string());
+        periods.into_iter().map(|p| (p.from.to_string(), text(p.to), p.multiplier, text(p.too_low_from))).collect()
+    };
+    let some = |text: &str| Some(text.to_owned());
+    assert_eq!(periods(&workspace), [("2026-01-01".into(), None, Some(250), some("2027-01-01"))]);
+    // The deadlines change in between: the same multiplier, one period.
+    workspace.change_deadlines(&books, &owner, day("2027-02-01"), None, true).unwrap();
+    assert_eq!(periods(&workspace).len(), 1);
+    workspace.change_trade_tax(&books, &owner, day("2028-01-01"), Some(410)).unwrap();
+    workspace.change_trade_tax(&books, &owner, day("2027-01-01"), Some(300)).unwrap();
+    assert_eq!(
+        periods(&workspace),
+        [
+            ("2026-01-01".into(), some("2026-12-31"), Some(250), None),
+            ("2027-01-01".into(), some("2027-12-31"), Some(300), None),
+            ("2028-01-01".into(), None, Some(410), None),
+        ]
+    );
+    let later = workspace.get(&books).unwrap().events().configuration(&owner, day("2027-03-01")).unwrap();
+    assert!(later.vat.as_ref().unwrap().extended, "the deadlines stay as changed");
+    workspace.change_trade_tax(&books, &owner, day("2028-01-01"), None).unwrap();
+    assert_eq!(periods(&workspace)[2], ("2028-01-01".into(), None, None, None));
+}
+
 fn hire(
     workspace: &mut Workspace,
     books: &BooksId,

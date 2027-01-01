@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.6.0"
+    "version": "0.6.1"
   },
   "paths": {
     "/api/v1/adapters/{country}": {
@@ -3418,7 +3418,7 @@
     "/api/v1/books/{books}/trade-tax": {
       "get": {
         "tags": [],
-        "summary": "The trade tax multiplier of the owner's municipality today.",
+        "summary": "The trade tax multiplier of the owner's municipality today, those of other times and the least the law allows.",
         "operationId": "trade_tax",
         "parameters": [
           {
@@ -3435,7 +3435,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TradeTax"
+                  "$ref": "#/components/schemas/TradeTaxView"
                 }
               }
             }
@@ -4990,6 +4990,26 @@
           "text": {
             "type": "string",
             "description": "Its text."
+          }
+        }
+      },
+      "LeastMultiplier": {
+        "type": "object",
+        "description": "The least trade tax multiplier from a day on (§ 16 Abs. 4 GewStG).",
+        "required": [
+          "from",
+          "multiplier"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day it applies, `YYYY-MM-DD`."
+          },
+          "multiplier": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The multiplier in percent.",
+            "minimum": 0
           }
         }
       },
@@ -6787,6 +6807,78 @@
             "format": "int32",
             "description": "The multiplier in percent, at least 200, from 2027 at least 280; none when the owner is not subject to trade tax.",
             "minimum": 0
+          }
+        }
+      },
+      "TradeTaxPeriod": {
+        "type": "object",
+        "description": "A trade tax multiplier and the time it applies.",
+        "required": [
+          "from"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day, `YYYY-MM-DD`."
+          },
+          "multiplier": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The multiplier in percent; none while the owner is not subject to trade tax.",
+            "minimum": 0
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last day; none while it applies until further notice."
+          },
+          "too_low_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "From when it is below what the law allows: from then on trade tax is refused until another is set."
+          }
+        }
+      },
+      "TradeTaxView": {
+        "type": "object",
+        "description": "The trade tax multiplier of today, those of other times, and the least the law allows.",
+        "properties": {
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "From when the configuration of today applies, `YYYY-MM-DD`."
+          },
+          "least": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeastMultiplier"
+            },
+            "description": "The least multiplier a municipality may set, from the first day of the years it changed, the earliest first."
+          },
+          "multiplier": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The multiplier of today in percent; none when the owner is not subject to trade tax.",
+            "minimum": 0
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeTaxPeriod"
+            },
+            "description": "The multipliers with the time each applies, the earliest first."
           }
         }
       },

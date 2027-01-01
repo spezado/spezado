@@ -990,7 +990,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The trade tax multiplier of the owner's municipality today. */
+        /** The trade tax multiplier of the owner's municipality today, those of other times and the least the law allows. */
         get: operations["trade_tax"];
         /** Changes the trade tax multiplier from a date on; everything else stays as configured. */
         put: operations["change_trade_tax"];
@@ -1617,6 +1617,16 @@ export interface components {
             reverses?: string | null;
             /** @description Its text. */
             text: string;
+        };
+        /** @description The least trade tax multiplier from a day on (§ 16 Abs. 4 GewStG). */
+        LeastMultiplier: {
+            /** @description The first day it applies, `YYYY-MM-DD`. */
+            from: string;
+            /**
+             * Format: int32
+             * @description The multiplier in percent.
+             */
+            multiplier: number;
         };
         /** @description Letting a person into books. */
         LetIn: {
@@ -2267,6 +2277,34 @@ export interface components {
              * @description The multiplier in percent, at least 200, from 2027 at least 280; none when the owner is not subject to trade tax.
              */
             multiplier?: number | null;
+        };
+        /** @description A trade tax multiplier and the time it applies. */
+        TradeTaxPeriod: {
+            /** @description The first day, `YYYY-MM-DD`. */
+            from: string;
+            /**
+             * Format: int32
+             * @description The multiplier in percent; none while the owner is not subject to trade tax.
+             */
+            multiplier?: number | null;
+            /** @description The last day; none while it applies until further notice. */
+            to?: string | null;
+            /** @description From when it is below what the law allows: from then on trade tax is refused until another is set. */
+            too_low_from?: string | null;
+        };
+        /** @description The trade tax multiplier of today, those of other times, and the least the law allows. */
+        TradeTaxView: {
+            /** @description From when the configuration of today applies, `YYYY-MM-DD`. */
+            from?: string | null;
+            /** @description The least multiplier a municipality may set, from the first day of the years it changed, the earliest first. */
+            least?: components["schemas"]["LeastMultiplier"][];
+            /**
+             * Format: int32
+             * @description The multiplier of today in percent; none when the owner is not subject to trade tax.
+             */
+            multiplier?: number | null;
+            /** @description The multipliers with the time each applies, the earliest first. */
+            periods?: components["schemas"]["TradeTaxPeriod"][];
         };
         /** @description An advance VAT return and when it is due. */
         VatReturnDue: {
@@ -4409,7 +4447,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TradeTax"];
+                    "application/json": components["schemas"]["TradeTaxView"];
                 };
             };
         };

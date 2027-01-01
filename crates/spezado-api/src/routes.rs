@@ -1087,18 +1087,37 @@ async fn change_profit_tax(
     Ok(Json(changed))
 }
 
-/// The trade tax multiplier of the owner's municipality today.
+/// The trade tax multiplier of the owner's municipality today, those of other times and the least the law allows.
 #[utoipa::path(get, path = "/api/v1/books/{books}/trade-tax", params(("books" = String, Path)),
-    responses((status = 200, body = dto::TradeTax)))]
-async fn trade_tax(State(api): State<Api>, Path(books): Path<String>) -> Result<Json<dto::TradeTax>, ApiError> {
+    responses((status = 200, body = dto::TradeTaxView)))]
+async fn trade_tax(State(api): State<Api>, Path(books): Path<String>) -> Result<Json<dto::TradeTaxView>, ApiError> {
     api.run(move |workspace| {
         let books = books_id(&books)?;
         let owner = owner(workspace, &books)?;
         let events = workspace.get(&books)?.events();
         let configuration = events.configuration(&owner, today());
-        Ok(Json(dto::TradeTax {
+        let periods = workspace.trade_tax_periods(&books, &owner)?;
+        let years = [periods.first(), periods.last()].map(|p| p.map_or(today().year(), |p| p.from.year()));
+        let mut least: Vec<dto::LeastMultiplier> = Vec::new();
+        for year in years[0]..=years[1].max(today().year() + 1) {
+            let multiplier = librotenado::minimum_multiplier(year);
+            if least.last().is_none_or(|last| last.multiplier != multiplier) {
+                least.push(dto::LeastMultiplier { from: format!("{year:04}-01-01"), multiplier });
+            }
+        }
+        Ok(Json(dto::TradeTaxView {
             from: configuration.map(|c| c.from.to_string()),
             multiplier: configuration.and_then(|c| c.trade_tax_multiplier),
+            periods: periods
+                .into_iter()
+                .map(|period| dto::TradeTaxPeriod {
+                    from: period.from.to_string(),
+                    to: period.to.map(|day| day.to_string()),
+                    multiplier: period.multiplier,
+                    too_low_from: period.too_low_from.map(|day| day.to_string()),
+                })
+                .collect(),
+            least,
         }))
     })
     .await

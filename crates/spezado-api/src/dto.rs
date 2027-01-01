@@ -206,6 +206,48 @@ pub struct TradeTax {
     pub multiplier: Option<u32>,
 }
 
+/// The trade tax multiplier of today, those of other times, and the least the law allows.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct TradeTaxView {
+    /// From when the configuration of today applies, `YYYY-MM-DD`.
+    #[serde(default)]
+    pub from: Option<String>,
+    /// The multiplier of today in percent; none when the owner is not subject to trade tax.
+    #[serde(default)]
+    pub multiplier: Option<u32>,
+    /// The multipliers with the time each applies, the earliest first.
+    #[serde(default)]
+    pub periods: Vec<TradeTaxPeriod>,
+    /// The least multiplier a municipality may set, from the first day of the years it changed, the earliest first.
+    #[serde(default)]
+    pub least: Vec<LeastMultiplier>,
+}
+
+/// A trade tax multiplier and the time it applies.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct TradeTaxPeriod {
+    /// The first day, `YYYY-MM-DD`.
+    pub from: String,
+    /// The last day; none while it applies until further notice.
+    #[serde(default)]
+    pub to: Option<String>,
+    /// The multiplier in percent; none while the owner is not subject to trade tax.
+    #[serde(default)]
+    pub multiplier: Option<u32>,
+    /// From when it is below what the law allows: from then on trade tax is refused until another is set.
+    #[serde(default)]
+    pub too_low_from: Option<String>,
+}
+
+/// The least trade tax multiplier from a day on (§ 16 Abs. 4 GewStG).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct LeastMultiplier {
+    /// The first day it applies, `YYYY-MM-DD`.
+    pub from: String,
+    /// The multiplier in percent.
+    pub multiplier: u32,
+}
+
 /// An advance VAT return and when it is due.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct VatReturnDue {

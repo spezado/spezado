@@ -6,6 +6,7 @@
   import { amount, date } from "../lib/format";
   import Filings from "../lib/Filings.svelte";
   import { app, t } from "../lib/state.svelte";
+  import TradeTax from "../lib/TradeTax.svelte";
 
   /** The reports filed on their own; the API refuses the others. */
   const FILED = ["de-ustva", "de-ust", "de-zm", "de-euer"];
@@ -52,6 +53,7 @@
 </script>
 
 <section class="wrap">
+  <TradeTax notice />
   {#if failure}<p class="error" role="alert">{failure}</p>{/if}
   {#if figures}
     <h1>{figures.name}</h1>
