@@ -4,7 +4,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.6.1"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.99"
 license = "AGPL-3.0-or-later"
@@ -32,13 +32,13 @@ kernoid-spaces = { version = "0.14.1", default-features = false }
 # Receipts (MIT): the archive, text and OCR, recognising, search, locks.
 aktujo-rules = "0.12.0"
 aktujo-service = { version = "0.12.0", default-features = false, features = ["ocr"] }
-spezado-api = { path = "crates/spezado-api", version = "0.6.1" }
-spezado-core = { path = "crates/spezado-core", version = "0.6.1" }
-spezado-law = { path = "crates/spezado-law", version = "0.6.1" }
-spezado-receipts = { path = "crates/spezado-receipts", version = "0.6.1" }
-spezado-service = { path = "crates/spezado-service", version = "0.6.1" }
-spezado-store = { path = "crates/spezado-store", version = "0.6.1" }
-spezado-tui = { path = "crates/spezado-tui", version = "0.6.1" }
+spezado-api = { path = "crates/spezado-api", version = "0.7.0" }
+spezado-core = { path = "crates/spezado-core", version = "0.7.0" }
+spezado-law = { path = "crates/spezado-law", version = "0.7.0" }
+spezado-receipts = { path = "crates/spezado-receipts", version = "0.7.0" }
+spezado-service = { path = "crates/spezado-service", version = "0.7.0" }
+spezado-store = { path = "crates/spezado-store", version = "0.7.0" }
+spezado-tui = { path = "crates/spezado-tui", version = "0.7.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

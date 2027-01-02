@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
-Update spezado on every device of synchronised books.
+## [0.7.0] – 2027-01-02
+
+On kernoid 0.14, aktujo 0.12 and librotenado 0.30. Update spezado on every device of synchronised books. The workspace stays as
+it is: replace the program and start it.
 
 ### Changed
 
@@ -21,6 +24,9 @@ Update spezado on every device of synchronised books.
 - For programs on `spezado-store`: `Store::load` gives a `Loaded`: the events, the latest time a clock follows, and what is dated
   ahead. `Report::held_back`, `Store::held_back`, `Workspace::held_back`, `Workspace::filing_warning`, `Workspace::submit_confirmed`,
   `Workspace::confirmations`, `AppError::HeldBack` and `AppError::Unconfirmed` are new.
+- Built on kernoid 0.14.1, aktujo 0.12.0 and librotenado 0.30.0. What `spezado-core` and the crates above it hand on of librotenado
+  keeps its path, but to Rust it is another type than that of 0.29: a program that names librotenado, kernoid's or aktujo's
+  crates itself raises them together with this version.
 
 ## [0.6.1] – 2027-01-02
 
