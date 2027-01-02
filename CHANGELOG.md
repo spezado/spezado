@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.6.1] – OPEN
+## [0.6.1] – 2027-01-02
 
 The trade tax multiplier in the web app. The workspace stays as it is: replace the program and start it.
 
@@ -14,6 +14,13 @@ The trade tax multiplier in the web app. The workspace stays as it is: replace t
   before 2027 begins.
 - API: `GET …/trade-tax` also tells the multipliers by their time (`periods`, with `too_low_from`) and the least the law allows
   (`least`). What it told before stays.
+
+### Changed
+
+- **The relay of `deploy/compose.yaml` is kernoid-relay 0.14.1. Whoever runs a relay should update it**, with Docker Compose by
+  the new file and `docker compose up -d`; why, and what else to look at, says the
+  [changelog of kernoid](https://github.com/kernoid/kernoid/blob/main/CHANGELOG.md). Books, devices and founding keys at the
+  relay stay, and spezado itself works with it as it is. Back up the relay's volume before.
 
 ### Fixed
 
